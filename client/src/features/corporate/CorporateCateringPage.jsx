@@ -9,6 +9,7 @@ import {
   IconClock,
   IconFileText,
   IconInfoCircle,
+  IconPlus,
   IconRefresh,
   IconTruck,
   IconUsers,
@@ -21,6 +22,7 @@ import PageHeader from '../../components/layout/PageHeader.jsx';
 import PrimaryButton from '../../components/PrimaryButton.jsx';
 import CustomDropdown from '../../components/ui/CustomDropdown.jsx';
 import Skeleton from '../../components/ui/Skeleton.jsx';
+import SmartImage from '../../components/ui/SmartImage.jsx';
 import CorporateWorkspaceLayout from './CorporateWorkspaceLayout.jsx';
 import '../../components/cards/CardSkeletonShimmer.css';
 import { useAuth } from '../../hooks/useAuth.js';
@@ -93,6 +95,15 @@ function formatStatus(value) {
   return String(value || '').replaceAll('_', ' ');
 }
 
+function menuQuantityLimit(item) {
+  if (!item.inventory?.tracking_enabled) return 500;
+  return Math.max(1, Number(item.inventory.orderable_quantity) || 0);
+}
+
+function menuItemUnavailable(item) {
+  return Boolean(item.inventory?.tracking_enabled) && Number(item.inventory.orderable_quantity || 0) <= 0;
+}
+
 const SHIMMER = 'home_card-skeleton-shimmer';
 
 function RequestSkeleton() {
@@ -108,6 +119,19 @@ function RequestSkeleton() {
         <Skeleton className={`${SHIMMER} corporate-request-skeleton__total`} />
         <Skeleton className={`${SHIMMER} corporate-request-skeleton__chevron`} />
       </span>
+    </div>
+  );
+}
+
+function MenuCardSkeleton() {
+  return (
+    <div className="corporate-menu-card-skeleton" aria-hidden="true">
+      <Skeleton className={`${SHIMMER} corporate-menu-card-skeleton__media`} />
+      <div className="corporate-menu-card-skeleton__body">
+        <Skeleton className={`${SHIMMER} corporate-menu-card-skeleton__title`} />
+        <Skeleton className={`${SHIMMER} corporate-menu-card-skeleton__line`} />
+        <Skeleton className={`${SHIMMER} corporate-menu-card-skeleton__button`} />
+      </div>
     </div>
   );
 }
@@ -180,6 +204,7 @@ export default function CorporateCateringPage() {
   const [vendorId, setVendorId] = useState('');
   const [locationId, setLocationId] = useState('');
   const [menuItems, setMenuItems] = useState([]);
+  const [selectedMenuIds, setSelectedMenuIds] = useState([]);
   const [quantities, setQuantities] = useState({});
   const [requests, setRequests] = useState([]);
   const [pagination, setPagination] = useState({ page: 1, limit: PAGE_SIZE, total: 0, totalPages: 1 });
@@ -220,6 +245,7 @@ export default function CorporateCateringPage() {
   })), [locations]);
   const selectedVendorOption = vendorOptions.find((option) => option.id === vendorId) || null;
   const selectedLocationOption = locationOptions.find((option) => option.id === locationId) || null;
+  const selectedMenuIdSet = useMemo(() => new Set(selectedMenuIds), [selectedMenuIds]);
 
   useEffect(() => {
     if (!token || activeView !== VIEW_NEW) {
@@ -264,12 +290,15 @@ export default function CorporateCateringPage() {
   useEffect(() => {
     if (!token || activeView !== VIEW_NEW || !vendorId || !locationId) {
       setMenuItems([]);
+      setSelectedMenuIds([]);
+      setQuantities({});
       setLoadingMenu(false);
       return undefined;
     }
     const controller = new AbortController();
     setLoadingMenu(true);
     setMenuItems([]);
+    setSelectedMenuIds([]);
     setQuantities({});
     listVendorMenu(vendorId, { token, locationId, signal: controller.signal })
       .then((response) => {
@@ -296,13 +325,28 @@ export default function CorporateCateringPage() {
     return () => controller.abort();
   }, [token, activeView, detailId, refreshKey]);
 
-  const estimate = useMemo(() => menuItems.reduce((total, item) =>
-    total + Number(item.base_price || 0) * Number(quantities[item.id] || 0), 0), [menuItems, quantities]);
-  const selectedItemCount = Object.values(quantities).reduce((sum, quantity) => sum + Number(quantity || 0), 0);
+  const estimate = useMemo(() => menuItems
+    .filter((item) => selectedMenuIdSet.has(item.id))
+    .reduce((total, item) =>
+      total + Number(item.base_price || 0) * Number(quantities[item.id] || 0), 0),
+  [menuItems, quantities, selectedMenuIdSet]);
+  const selectedItemCount = selectedMenuIds.reduce((sum, id) => sum + Number(quantities[id] || 0), 0);
 
   const updateForm = useCallback((field) => (event) => {
     setForm((current) => ({ ...current, [field]: event.target.value }));
   }, []);
+
+  const toggleMenuItem = (item) => {
+    setSelectedMenuIds((current) => current.includes(item.id)
+      ? current.filter((id) => id !== item.id)
+      : [...current, item.id]);
+    setQuantities((current) => ({ ...current, [item.id]: current[item.id] || 1 }));
+  };
+
+  const updateQuantity = (itemId, value, max) => {
+    const next = value === '' ? '' : Math.min(max, Math.max(1, Number(value) || 1));
+    setQuantities((current) => ({ ...current, [itemId]: next }));
+  };
 
   const handleVendorChange = (option) => {
     setVendorId(option?.id || '');
@@ -320,7 +364,7 @@ export default function CorporateCateringPage() {
     setError('');
     setConfirmation(null);
     const selectedItems = menuItems
-      .filter((item) => Number(quantities[item.id] || 0) > 0)
+      .filter((item) => selectedMenuIdSet.has(item.id) && Number(quantities[item.id] || 0) > 0)
       .map((item) => ({ menuItemId: item.id, quantity: Number(quantities[item.id]) }));
     if (!vendorId || !locationId || !selectedItems.length) {
       setError('Choose a vendor, location, and at least one menu item.');
@@ -349,6 +393,7 @@ export default function CorporateCateringPage() {
         special_instructions: form.special_instructions,
       }, { token });
       setConfirmation(response);
+      setSelectedMenuIds([]);
       setQuantities({});
       setPage(1);
       setActiveView(VIEW_REQUESTS);
@@ -558,30 +603,64 @@ export default function CorporateCateringPage() {
 
           <div className="corporate-subheading"><IconBuilding size={17} /><span>Menu</span></div>
           {loadingVendors || loadingMenu ? (
-            <p className="corporate-empty">Loading menu items…</p>
+            <div className="corporate-menu-picker" aria-busy="true" aria-label="Loading menu items">
+              {Array.from({ length: 3 }, (_, index) => <MenuCardSkeleton key={index} />)}
+            </div>
           ) : !selectedLocation ? (
             <p className="corporate-empty">Choose an active vendor location to load its menu.</p>
           ) : !menuItems.length ? (
             <p className="corporate-empty">This location has no currently available menu items.</p>
           ) : (
-            <div className="corporate-menu">
-              {menuItems.map((item) => (
-                <div className="corporate-menu__item" key={item.id}>
-                  <div>
-                    <strong>{item.name}</strong>
-                    <span>{money.format(Number(item.base_price || 0))} each</span>
-                  </div>
-                  <input
-                    className="admin-input"
-                    type="number"
-                    min="0"
-                    max="500"
-                    aria-label={`Quantity for ${item.name}`}
-                    value={quantities[item.id] || 0}
-                    onChange={(event) => setQuantities((current) => ({ ...current, [item.id]: event.target.value }))}
-                  />
-                </div>
-              ))}
+            <div className="corporate-menu-picker">
+              {menuItems.map((item) => {
+                const selected = selectedMenuIdSet.has(item.id);
+                const unavailable = menuItemUnavailable(item);
+                const limit = menuQuantityLimit(item);
+                return (
+                  <article className={`corporate-menu-card${selected ? ' is-selected' : ''}${unavailable ? ' is-unavailable' : ''}`} key={item.id}>
+                    <div className="corporate-menu-card__media">
+                      <SmartImage src={item.image_url} alt={item.name} className="corporate-menu-card__image" loading="lazy" />
+                      {selected && (
+                        <span className="corporate-menu-card__check"><IconCheck size={14} stroke={2.4} /></span>
+                      )}
+                    </div>
+                    <div className="corporate-menu-card__body">
+                      <div className="corporate-menu-card__heading">
+                        <strong title={item.name}>{item.name}</strong>
+                        <span>{money.format(Number(item.base_price || 0))}</span>
+                      </div>
+                      {item.description && <p className="corporate-menu-card__description">{item.description}</p>}
+                      <div className="corporate-menu-card__actions">
+                        <button
+                          type="button"
+                          className="corporate-menu-card__select"
+                          aria-pressed={selected}
+                          aria-label={`${selected ? 'Remove' : 'Select'} ${item.name}`}
+                          disabled={(unavailable && !selected) || busy}
+                          onClick={() => toggleMenuItem(item)}
+                        >
+                          {selected ? <IconCheck size={15} /> : <IconPlus size={15} />}
+                          {unavailable ? 'Unavailable' : selected ? 'Selected' : 'Select'}
+                        </button>
+                        {selected && (
+                          <label className="corporate-menu-card__quantity">
+                            <span>Qty</span>
+                            <input
+                              className="admin-input"
+                              type="number"
+                              min="1"
+                              max={limit}
+                              aria-label={`Quantity for ${item.name}`}
+                              value={quantities[item.id] ?? 1}
+                              onChange={(event) => updateQuantity(item.id, event.target.value, limit)}
+                            />
+                          </label>
+                        )}
+                      </div>
+                    </div>
+                  </article>
+                );
+              })}
             </div>
           )}
 

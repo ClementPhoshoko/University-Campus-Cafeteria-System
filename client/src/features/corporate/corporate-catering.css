@@ -148,8 +148,7 @@
   font-weight: var(--font-weight-normal);
 }
 
-.corporate-field .admin-input,
-.corporate-menu__item .admin-input {
+.corporate-field .admin-input {
   min-height: 40px;
 }
 
@@ -158,12 +157,6 @@
   min-height: 84px;
   padding: 10px 12px;
   resize: vertical;
-}
-
-.corporate-menu__item .admin-input {
-  min-height: 34px;
-  padding: 6px 8px;
-  text-align: center;
 }
 
 .corporate-subheading {
@@ -188,29 +181,192 @@
   line-height: 1.5;
 }
 
-.corporate-menu {
+.corporate-menu-picker {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-2);
-  max-height: 260px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-3);
+  max-height: 420px;
+  padding: 2px;
   overflow-y: auto;
+  scrollbar-width: thin;
 }
 
-.corporate-menu__item {
+.corporate-menu-card,
+.corporate-menu-card-skeleton {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 76px;
-  align-items: center;
-  gap: var(--space-2);
-  padding: var(--space-2) var(--space-3);
+  grid-template-rows: 124px auto;
+  min-width: 0;
+  overflow: hidden;
   border: 1px solid var(--color-border-subtle);
   border-radius: var(--radius-md);
-  background: var(--color-surface-subtle);
+  background: var(--color-surface-raised);
 }
 
-.corporate-menu__item > div { display: grid; gap: 2px; min-width: 0; }
-.corporate-menu__item strong { color: var(--color-text-primary); font-size: .8rem; }
-.corporate-menu__item span { color: var(--color-text-tertiary); font-size: .72rem; }
-.corporate-menu__item input { min-height: 34px; padding: 6px 8px; text-align: center; }
+.corporate-menu-card {
+  transition: border-color var(--transition-fast), box-shadow var(--transition-fast), transform var(--transition-fast);
+}
+
+.corporate-menu-card:hover {
+  transform: translateY(-1px);
+  border-color: var(--color-action-primary);
+}
+
+.corporate-menu-card.is-selected {
+  border-color: var(--color-action-primary);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-action-primary) 16%, transparent);
+}
+
+.corporate-menu-card.is-unavailable { opacity: .56; }
+.corporate-menu-card.is-unavailable:hover { transform: none; border-color: var(--color-border-subtle); }
+
+.corporate-menu-card__media {
+  position: relative;
+  min-height: 124px;
+  overflow: hidden;
+  background: var(--color-bg-secondary);
+}
+
+.corporate-menu-card__image {
+  display: block;
+  width: 100%;
+  height: 124px;
+  object-fit: cover;
+}
+
+.corporate-menu-card__check {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  display: grid;
+  width: 24px;
+  height: 24px;
+  place-items: center;
+  border-radius: 50%;
+  color: var(--color-surface-default);
+  background: var(--color-action-primary);
+  box-shadow: var(--elevation-sm);
+}
+
+.corporate-menu-card__body {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  padding: var(--space-3);
+}
+
+.corporate-menu-card__heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.corporate-menu-card__heading strong {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--color-text-primary);
+  font-size: .8rem;
+  font-weight: var(--font-weight-semibold);
+  line-height: 1.35;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.corporate-menu-card__heading > span {
+  flex: 0 0 auto;
+  color: var(--color-action-primary);
+  font-size: .78rem;
+  font-weight: var(--font-weight-semibold);
+  white-space: nowrap;
+}
+
+.corporate-menu-card__description {
+  display: -webkit-box;
+  overflow: hidden;
+  margin: 0;
+  color: var(--color-text-tertiary);
+  font-size: .7rem;
+  line-height: 1.4;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.corporate-menu-card__actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: 2px;
+}
+
+.corporate-menu-card__select {
+  display: inline-flex;
+  flex: 1 1 auto;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-width: 0;
+  min-height: 34px;
+  padding: 6px 8px;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-sm);
+  color: var(--color-text-secondary);
+  background: var(--color-surface-default);
+  font: inherit;
+  font-size: .74rem;
+  font-weight: var(--font-weight-medium);
+  cursor: pointer;
+  transition: border-color var(--transition-fast), color var(--transition-fast), background-color var(--transition-fast);
+}
+
+.corporate-menu-card__select:hover:not(:disabled) {
+  border-color: var(--color-action-primary);
+  color: var(--color-action-secondary-text);
+  background: var(--color-action-secondary);
+}
+
+.corporate-menu-card.is-selected .corporate-menu-card__select {
+  border-color: var(--color-action-primary);
+  color: var(--color-action-primary);
+  background: var(--color-action-secondary);
+}
+
+.corporate-menu-card__select:focus-visible,
+.corporate-menu-card__quantity input:focus-visible {
+  outline: 2px solid var(--color-action-primary);
+  outline-offset: 2px;
+}
+
+.corporate-menu-card__select:disabled { cursor: not-allowed; }
+
+.corporate-menu-card__quantity {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 5px;
+}
+
+.corporate-menu-card__quantity > span {
+  color: var(--color-text-tertiary);
+  font-size: .68rem;
+  font-weight: var(--font-weight-medium);
+}
+
+.corporate-menu-card__quantity .admin-input {
+  width: 66px;
+  min-height: 34px;
+  padding: 6px 8px;
+  text-align: center;
+}
+
+.corporate-menu-card-skeleton__media { width: 100%; height: 124px; border-radius: 0; }
+.corporate-menu-card-skeleton__body {
+  display: grid;
+  gap: 8px;
+  padding: var(--space-3);
+}
+.corporate-menu-card-skeleton__title { width: 72%; height: 14px; }
+.corporate-menu-card-skeleton__line { width: 90%; height: 10px; }
+.corporate-menu-card-skeleton__button { width: 100%; height: 34px; }
 
 .corporate-form__footer {
   display: flex;
@@ -444,7 +600,11 @@
 
 @media (max-width: 640px) {
   .corporate-card { padding: var(--space-4); }
-  .corporate-field-grid,
-  .corporate-menu { grid-template-columns: 1fr; }
+  .corporate-field-grid { grid-template-columns: 1fr; }
+  .corporate-menu-picker { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .corporate-form__footer { align-items: flex-start; flex-direction: column; }
+}
+
+@media (max-width: 480px) {
+  .corporate-menu-picker { grid-template-columns: 1fr; }
 }

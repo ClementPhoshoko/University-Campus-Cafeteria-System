@@ -80,6 +80,26 @@ test('requester views use shared controls with skeletons only in fetched areas',
   assert.doesNotMatch(requesterSource, /CorporateCateringSkeleton/);
 });
 
+test('menu picker shows images and reveals quantity only after selection', () => {
+  assert.ok(requesterSource.includes("import SmartImage from '../../components/ui/SmartImage.jsx';"));
+  assert.ok(requesterSource.includes('function MenuCardSkeleton()'));
+  assert.ok(requesterSource.includes('<div className="corporate-menu-picker">'));
+  assert.ok(requesterSource.includes('<SmartImage src={item.image_url} alt={item.name} className="corporate-menu-card__image" loading="lazy" />'));
+  assert.ok(requesterSource.includes('aria-pressed={selected}'));
+  assert.ok(requesterSource.includes("aria-label={`${selected ? 'Remove' : 'Select'} ${item.name}`}"));
+  assert.ok(requesterSource.includes('onClick={() => toggleMenuItem(item)}'));
+  assert.ok(requesterSource.includes('{selected && ('));
+  assert.ok(requesterSource.includes('aria-label={`Quantity for ${item.name}`}'));
+  assert.ok(requesterSource.includes('setSelectedMenuIds([])'));
+  assert.doesNotMatch(requesterSource, /className="corporate-menu"/);
+  assert.doesNotMatch(requesterSource, /corporate-menu__item/);
+  assert.doesNotMatch(requesterCss, /corporate-menu__item/);
+  assert.ok(requesterCss.includes('.corporate-menu-picker'));
+  assert.ok(requesterCss.includes('.corporate-menu-card__image'));
+  assert.ok(requesterCss.includes('.corporate-menu-card.is-selected'));
+  assert.ok(requesterCss.includes('.corporate-menu-card__quantity .admin-input'));
+});
+
 test('requester workspace uses a vendor-style sidebar with My requests default', () => {
   assert.ok(requesterSource.includes("import { Navigate, useSearchParams } from 'react-router-dom';"));
   assert.ok(requesterSource.includes("import CorporateWorkspaceLayout from './CorporateWorkspaceLayout.jsx';"));
@@ -106,8 +126,9 @@ test('fetched placeholders match the real dropdown trigger and request card size
   assert.ok(requesterCss.includes('.corporate-request-skeleton__foot'));
   assert.ok(requesterCss.includes('gap: 5px;'));
   assert.ok(requesterCss.includes('border-radius: 999px'));
+  assert.ok(requesterCss.includes('.corporate-menu-card-skeleton__media'));
+  assert.ok(requesterCss.includes('.corporate-menu-card-skeleton__button'));
   assert.doesNotMatch(requesterCss, /corporate-skeleton-page/);
-  assert.doesNotMatch(requesterCss, /corporate-menu-skeletons/);
 });
 
 test('vendor Catering workspace is manager-only and covers quote through delivery', () => {
