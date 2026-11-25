@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Navigate } from 'react-router-dom';
+import { Navigate, useSearchParams } from 'react-router-dom';
 import {
   IconAlertTriangle,
   IconBuilding,
@@ -21,6 +21,7 @@ import PageHeader from '../../components/layout/PageHeader.jsx';
 import PrimaryButton from '../../components/PrimaryButton.jsx';
 import CustomDropdown from '../../components/ui/CustomDropdown.jsx';
 import Skeleton from '../../components/ui/Skeleton.jsx';
+import CorporateWorkspaceLayout from './CorporateWorkspaceLayout.jsx';
 import '../../components/cards/CardSkeletonShimmer.css';
 import { useAuth } from '../../hooks/useAuth.js';
 import { useRoles } from '../../hooks/useRoles.js';
@@ -38,6 +39,8 @@ import './corporate-catering.css';
 
 const PAGE_SIZE = 8;
 const REQUESTER_ROLES = ['catering_requester'];
+const VIEW_REQUESTS = 'requests';
+const VIEW_NEW = 'new';
 const money = new Intl.NumberFormat('en-ZA', { style: 'currency', currency: 'ZAR' });
 const dateTimeFormat = new Intl.DateTimeFormat('en-ZA', {
   day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit',
@@ -153,6 +156,8 @@ export default function CorporateCateringPage() {
   const { roles, loading: rolesLoading } = useRoles();
   const confirm = useConfirm();
   const token = session?.access_token;
+  const [searchParams, setSearchParams] = useSearchParams();
+  const activeView = searchParams.get('view') === VIEW_NEW ? VIEW_NEW : VIEW_REQUESTS;
   const schedule = useMemo(defaultSchedule, []);
 
   const [form, setForm] = useState({
@@ -193,6 +198,10 @@ export default function CorporateCateringPage() {
   const [loadingRequests, setLoadingRequests] = useState(true);
   const [error, setError] = useState('');
 
+  const setActiveView = useCallback((view) => {
+    setSearchParams(view === VIEW_REQUESTS ? {} : { view: VIEW_NEW });
+  }, [setSearchParams]);
+
   const selectedVendor = vendors.find((vendor) => vendor.id === vendorId) || null;
   const locations = selectedVendor?.locations || [];
   const selectedLocation = locations.find((location) => location.id === locationId) || null;
@@ -213,7 +222,7 @@ export default function CorporateCateringPage() {
   const selectedLocationOption = locationOptions.find((option) => option.id === locationId) || null;
 
   useEffect(() => {
-    if (!token) {
+    if (!token || activeView !== VIEW_NEW) {
       setLoadingVendors(false);
       return undefined;
     }
@@ -231,10 +240,13 @@ export default function CorporateCateringPage() {
       })
       .finally(() => setLoadingVendors(false));
     return () => controller.abort();
-  }, [token]);
+  }, [token, activeView]);
 
   useEffect(() => {
-    if (!token) return undefined;
+    if (!token || activeView !== VIEW_REQUESTS) {
+      setLoadingRequests(false);
+      return undefined;
+    }
     const controller = new AbortController();
     setLoadingRequests(true);
     listMyCorporateRequests({ token, page, limit: PAGE_SIZE, signal: controller.signal })
@@ -247,11 +259,12 @@ export default function CorporateCateringPage() {
       })
       .finally(() => setLoadingRequests(false));
     return () => controller.abort();
-  }, [token, page, refreshKey]);
+  }, [token, activeView, page, refreshKey]);
 
   useEffect(() => {
-    if (!token || !vendorId || !locationId) {
+    if (!token || activeView !== VIEW_NEW || !vendorId || !locationId) {
       setMenuItems([]);
+      setLoadingMenu(false);
       return undefined;
     }
     const controller = new AbortController();
@@ -267,10 +280,10 @@ export default function CorporateCateringPage() {
       })
       .finally(() => setLoadingMenu(false));
     return () => controller.abort();
-  }, [token, vendorId, locationId]);
+  }, [token, activeView, vendorId, locationId]);
 
   useEffect(() => {
-    if (!token || !detailId) {
+    if (!token || activeView !== VIEW_REQUESTS || !detailId) {
       setDetail(null);
       return undefined;
     }
@@ -281,7 +294,7 @@ export default function CorporateCateringPage() {
         if (err.name !== 'AbortError') setError(err.message || 'Could not load request details.');
       });
     return () => controller.abort();
-  }, [token, detailId, refreshKey]);
+  }, [token, activeView, detailId, refreshKey]);
 
   const estimate = useMemo(() => menuItems.reduce((total, item) =>
     total + Number(item.base_price || 0) * Number(quantities[item.id] || 0), 0), [menuItems, quantities]);
@@ -338,6 +351,7 @@ export default function CorporateCateringPage() {
       setConfirmation(response);
       setQuantities({});
       setPage(1);
+      setActiveView(VIEW_REQUESTS);
       setRefreshKey((key) => key + 1);
       setForm((current) => ({ ...current, event_name: '', venue: '', attendee_count: '' }));
     } catch (err) {
@@ -437,8 +451,9 @@ export default function CorporateCateringPage() {
         </div>
       )}
 
-      <div className="corporate-layout">
-        <form className="corporate-card corporate-form" onSubmit={handleSubmit}>
+      <CorporateWorkspaceLayout activeView={activeView} onNavigate={setActiveView}>
+        {activeView === VIEW_NEW ? (
+          <form className="corporate-card corporate-form" onSubmit={handleSubmit}>
           <div className="corporate-card__heading">
             <IconBuilding size={20} />
             <div>
@@ -582,9 +597,9 @@ export default function CorporateCateringPage() {
               {busy ? 'Submitting…' : 'Submit request'}
             </PrimaryButton>
           </div>
-        </form>
-
-        <section className="corporate-card corporate-requests">
+          </form>
+        ) : (
+          <section className="corporate-card corporate-requests">
           <div className="corporate-card__heading">
             <IconClock size={20} />
             <div>
@@ -774,8 +789,9 @@ export default function CorporateCateringPage() {
           ) : (
             <p className="corporate-empty">Select a request to view its approval and delivery progress.</p>
           )}
-        </section>
-      </div>
+          </section>
+        )}
+      </CorporateWorkspaceLayout>
       <ReasonModal
         config={reasonConfig}
         value={reasonValue}
