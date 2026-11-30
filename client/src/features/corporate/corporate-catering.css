@@ -185,7 +185,7 @@
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: var(--space-3);
-  max-height: 420px;
+  max-height: 520px;
   padding: 2px;
   overflow-y: auto;
   scrollbar-width: thin;
@@ -194,43 +194,44 @@
 .corporate-menu-card,
 .corporate-menu-card-skeleton {
   display: grid;
-  grid-template-rows: 124px auto;
+  grid-template-rows: 112px auto;
   min-width: 0;
   overflow: hidden;
-  border: 1px solid var(--color-border-subtle);
   border-radius: var(--radius-md);
   background: var(--color-surface-raised);
+  box-shadow: var(--elevation-sm);
 }
 
 .corporate-menu-card {
-  transition: border-color var(--transition-fast), box-shadow var(--transition-fast), transform var(--transition-fast);
+  transition: box-shadow var(--transition-fast), transform var(--transition-fast);
 }
 
 .corporate-menu-card:hover {
   transform: translateY(-1px);
-  border-color: var(--color-action-primary);
+  box-shadow: var(--elevation-card-hover);
 }
 
 .corporate-menu-card.is-selected {
-  border-color: var(--color-action-primary);
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-action-primary) 16%, transparent);
+  box-shadow: var(--elevation-md), 0 0 0 2px color-mix(in srgb, var(--color-action-primary) 16%, transparent);
 }
 
 .corporate-menu-card.is-unavailable { opacity: .56; }
-.corporate-menu-card.is-unavailable:hover { transform: none; border-color: var(--color-border-subtle); }
+.corporate-menu-card.is-unavailable:hover { transform: none; box-shadow: var(--elevation-sm); }
 
 .corporate-menu-card__media {
   position: relative;
-  min-height: 124px;
+  display: grid;
+  min-height: 112px;
   overflow: hidden;
-  background: var(--color-bg-secondary);
+  place-items: center;
 }
 
 .corporate-menu-card__image {
   display: block;
   width: 100%;
-  height: 124px;
-  object-fit: cover;
+  height: 112px;
+  padding: 6px;
+  object-fit: contain;
 }
 
 .corporate-menu-card__check {
@@ -249,7 +250,7 @@
 
 .corporate-menu-card__body {
   display: grid;
-  gap: 6px;
+  gap: 8px;
   min-width: 0;
   padding: var(--space-3);
 }
@@ -295,7 +296,7 @@
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  margin-top: 2px;
+  margin-top: 4px;
 }
 
 .corporate-menu-card__select {
@@ -305,29 +306,29 @@
   justify-content: center;
   gap: 5px;
   min-width: 0;
-  min-height: 34px;
-  padding: 6px 8px;
-  border: 1px solid var(--color-border-subtle);
+  min-height: 38px;
+  padding: 6px 10px;
   border-radius: var(--radius-sm);
   color: var(--color-text-secondary);
   background: var(--color-surface-default);
+  box-shadow: var(--elevation-sm);
   font: inherit;
   font-size: .74rem;
   font-weight: var(--font-weight-medium);
   cursor: pointer;
-  transition: border-color var(--transition-fast), color var(--transition-fast), background-color var(--transition-fast);
+  transition: box-shadow var(--transition-fast), color var(--transition-fast), background-color var(--transition-fast);
 }
 
 .corporate-menu-card__select:hover:not(:disabled) {
-  border-color: var(--color-action-primary);
   color: var(--color-action-secondary-text);
   background: var(--color-action-secondary);
+  box-shadow: var(--elevation-md);
 }
 
 .corporate-menu-card.is-selected .corporate-menu-card__select {
-  border-color: var(--color-action-primary);
   color: var(--color-action-primary);
   background: var(--color-action-secondary);
+  box-shadow: var(--elevation-md);
 }
 
 .corporate-menu-card__select:focus-visible,
@@ -353,12 +354,12 @@
 
 .corporate-menu-card__quantity .admin-input {
   width: 66px;
-  min-height: 34px;
+  min-height: 38px;
   padding: 6px 8px;
   text-align: center;
 }
 
-.corporate-menu-card-skeleton__media { width: 100%; height: 124px; border-radius: 0; }
+.corporate-menu-card-skeleton__media { width: 100%; height: 112px; border-radius: 0; }
 .corporate-menu-card-skeleton__body {
   display: grid;
   gap: 8px;
@@ -366,7 +367,7 @@
 }
 .corporate-menu-card-skeleton__title { width: 72%; height: 14px; }
 .corporate-menu-card-skeleton__line { width: 90%; height: 10px; }
-.corporate-menu-card-skeleton__button { width: 100%; height: 34px; }
+.corporate-menu-card-skeleton__button { width: 100%; height: 38px; }
 
 .corporate-form__footer {
   display: flex;

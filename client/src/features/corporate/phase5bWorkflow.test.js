@@ -100,6 +100,32 @@ test('menu picker shows images and reveals quantity only after selection', () =>
   assert.ok(requesterCss.includes('.corporate-menu-card__quantity .admin-input'));
 });
 
+test('menu cards and buttons use elevation without borders', () => {
+  const cardCss = requesterCss.slice(
+    requesterCss.indexOf('.corporate-menu-card,'),
+    requesterCss.indexOf('.corporate-menu-card__media'),
+  );
+  assert.doesNotMatch(cardCss, /border:/);
+  assert.ok(cardCss.includes('grid-template-rows: 112px auto;'));
+  assert.ok(cardCss.includes('box-shadow: var(--elevation-sm);'));
+
+  const mediaCss = requesterCss.slice(
+    requesterCss.indexOf('.corporate-menu-card__media {'),
+    requesterCss.indexOf('.corporate-menu-card__check'),
+  );
+  assert.doesNotMatch(mediaCss, /background:/);
+  assert.ok(requesterCss.includes('height: 112px;'));
+  assert.ok(requesterCss.includes('object-fit: contain;'));
+
+  const buttonCss = requesterCss.slice(
+    requesterCss.indexOf('.corporate-menu-card__select {'),
+    requesterCss.indexOf('.corporate-menu-card__select:focus-visible'),
+  );
+  assert.doesNotMatch(buttonCss, /border:/);
+  assert.ok(buttonCss.includes('min-height: 38px;'));
+  assert.ok(buttonCss.includes('box-shadow: var(--elevation-sm);'));
+});
+
 test('requester workspace uses a vendor-style sidebar with My requests default', () => {
   assert.ok(requesterSource.includes("import { Navigate, useSearchParams } from 'react-router-dom';"));
   assert.ok(requesterSource.includes("import CorporateWorkspaceLayout from './CorporateWorkspaceLayout.jsx';"));
