@@ -14,6 +14,7 @@ import PageHeader from '../../components/layout/PageHeader.jsx';
 import Pagination from '../../components/ui/Pagination.jsx';
 import PrimaryButton from '../../components/PrimaryButton.jsx';
 import Skeleton from '../../components/ui/Skeleton.jsx';
+import { useConfirm } from '../../components/confirmation/ConfirmProvider.jsx';
 import { useAuth } from '../../hooks/useAuth.js';
 import '../../components/cards/CardSkeletonShimmer.css';
 import {
@@ -79,6 +80,7 @@ function ApprovalDetailSkeleton() {
 
 export default function CorporateApprovalsPage() {
   const { session } = useAuth();
+  const confirm = useConfirm();
   const [searchParams] = useSearchParams();
   const requestedOrderId = searchParams.get('orderId') || '';
   const token = session?.access_token;
@@ -90,6 +92,7 @@ export default function CorporateApprovalsPage() {
   const [detail, setDetail] = useState(null);
   const [comments, setComments] = useState('');
   const [busy, setBusy] = useState(false);
+  const [submittingDecision, setSubmittingDecision] = useState('');
   const [loadingList, setLoadingList] = useState(true);
   const [loadingDetail, setLoadingDetail] = useState(false);
   const [message, setMessage] = useState('');
@@ -151,6 +154,7 @@ export default function CorporateApprovalsPage() {
       return;
     }
     setBusy(true);
+    setSubmittingDecision(decision);
     setError('');
     setMessage('');
     try {
@@ -163,7 +167,26 @@ export default function CorporateApprovalsPage() {
       setError(err.message || 'Could not record the decision.');
     } finally {
       setBusy(false);
+      setSubmittingDecision('');
     }
+  };
+
+  const confirmDecision = async (decision) => {
+    if (!detail || busy) return;
+    if (decision === 'rejected' && !comments.trim()) {
+      setError('Add a reason before rejecting this request.');
+      return;
+    }
+    const approving = decision === 'approved';
+    const accepted = await confirm({
+      title: approving ? 'Approve this catering request?' : 'Reject this catering request?',
+      message: approving
+        ? `Approval confirms the ${money.format(Number(detail.order?.total || 0))} charge to cost centre ${detail.request.costCentre || 'unassigned'} and releases the request to the vendor workflow.`
+        : `Reject ${detail.request.reference}? The requester will be notified.`,
+      confirmLabel: approving ? 'Approve request' : 'Reject request',
+      tone: approving ? 'default' : 'danger',
+    });
+    if (accepted) await makeDecision(decision);
   };
 
   return (
@@ -331,7 +354,7 @@ export default function CorporateApprovalsPage() {
                   size="sm"
                   icon={IconCheck}
                   disabled={busy}
-                  onClick={() => makeDecision('approved')}
+                  onClick={() => confirmDecision('approved')}
                 >
                   Approve
                 </PrimaryButton>
@@ -339,7 +362,7 @@ export default function CorporateApprovalsPage() {
                   type="button"
                   className="corporate-decision corporate-decision--reject"
                   disabled={busy}
-                  onClick={() => makeDecision('rejected')}
+                  onClick={() => confirmDecision('rejected')}
                 >
                   <IconX size={16} /> Reject
                 </button>
@@ -348,6 +371,26 @@ export default function CorporateApprovalsPage() {
           )}
         </section>
       </div>
+      {busy && (
+        <div className="corporate-approval-submit-overlay">
+          <section
+            className="corporate-approval-submit-dialog"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="corporate-approval-submit-title"
+            aria-describedby="corporate-approval-submit-message"
+            aria-busy="true"
+          >
+            <span className="corporate-approval-submit-spinner" aria-hidden="true" />
+            <div>
+              <h2 id="corporate-approval-submit-title">
+                {submittingDecision === 'approved' ? 'Approving request' : 'Rejecting request'}
+              </h2>
+              <p id="corporate-approval-submit-message">Saving the decision and updating the request…</p>
+            </div>
+          </section>
+        </div>
+      )}
     </PageContainer>
   );
 }
