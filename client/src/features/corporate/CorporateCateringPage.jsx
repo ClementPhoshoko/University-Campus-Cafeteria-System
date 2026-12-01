@@ -11,6 +11,7 @@ import {
   IconInfoCircle,
   IconPlus,
   IconRefresh,
+  IconSearch,
   IconTruck,
   IconUsers,
   IconX,
@@ -26,8 +27,10 @@ import SmartImage from '../../components/ui/SmartImage.jsx';
 import CorporateWorkspaceLayout from './CorporateWorkspaceLayout.jsx';
 import '../../components/cards/CardSkeletonShimmer.css';
 import { useAuth } from '../../hooks/useAuth.js';
+import { useImageRefreshSignal } from '../../hooks/useImageRefreshSignal.js';
 import { useRoles } from '../../hooks/useRoles.js';
 import { listVendorMenu, listVendors } from '../../services/employeeApi.js';
+import { refreshImageOnce } from '../../services/imageRefresh.js';
 import {
   acceptCorporateQuote,
   confirmCorporateDelivery,
@@ -40,6 +43,7 @@ import {
 import './corporate-catering.css';
 
 const PAGE_SIZE = 8;
+const MENU_PAGE_SIZE = 6;
 const REQUESTER_ROLES = ['catering_requester'];
 const VIEW_REQUESTS = 'requests';
 const VIEW_NEW = 'new';
@@ -180,6 +184,7 @@ export default function CorporateCateringPage() {
   const { roles, loading: rolesLoading } = useRoles();
   const confirm = useConfirm();
   const token = session?.access_token;
+  const imageRefreshSignal = useImageRefreshSignal();
   const [searchParams, setSearchParams] = useSearchParams();
   const activeView = searchParams.get('view') === VIEW_NEW ? VIEW_NEW : VIEW_REQUESTS;
   const schedule = useMemo(defaultSchedule, []);
@@ -204,6 +209,8 @@ export default function CorporateCateringPage() {
   const [vendorId, setVendorId] = useState('');
   const [locationId, setLocationId] = useState('');
   const [menuItems, setMenuItems] = useState([]);
+  const [menuSearch, setMenuSearch] = useState('');
+  const [menuPage, setMenuPage] = useState(1);
   const [selectedMenuIds, setSelectedMenuIds] = useState([]);
   const [quantities, setQuantities] = useState({});
   const [requests, setRequests] = useState([]);
@@ -246,6 +253,13 @@ export default function CorporateCateringPage() {
   const selectedVendorOption = vendorOptions.find((option) => option.id === vendorId) || null;
   const selectedLocationOption = locationOptions.find((option) => option.id === locationId) || null;
   const selectedMenuIdSet = useMemo(() => new Set(selectedMenuIds), [selectedMenuIds]);
+  const filteredMenuItems = useMemo(() => {
+    const query = menuSearch.trim().toLocaleLowerCase();
+    if (!query) return menuItems;
+    return menuItems.filter((item) => `${item.name || ''} ${item.description || ''}`.toLocaleLowerCase().includes(query));
+  }, [menuItems, menuSearch]);
+  const menuTotalPages = Math.max(1, Math.ceil(filteredMenuItems.length / MENU_PAGE_SIZE));
+  const visibleMenuItems = filteredMenuItems.slice((menuPage - 1) * MENU_PAGE_SIZE, menuPage * MENU_PAGE_SIZE);
 
   useEffect(() => {
     if (!token || activeView !== VIEW_NEW) {
@@ -298,6 +312,8 @@ export default function CorporateCateringPage() {
     const controller = new AbortController();
     setLoadingMenu(true);
     setMenuItems([]);
+    setMenuSearch('');
+    setMenuPage(1);
     setSelectedMenuIds([]);
     setQuantities({});
     listVendorMenu(vendorId, { token, locationId, signal: controller.signal })
@@ -346,6 +362,25 @@ export default function CorporateCateringPage() {
   const updateQuantity = (itemId, value, max) => {
     const next = value === '' ? '' : Math.min(max, Math.max(1, Number(value) || 1));
     setQuantities((current) => ({ ...current, [itemId]: next }));
+  };
+
+  const refreshMenuItemImage = async (itemId, failedImage) => {
+    if (!itemId || !failedImage) return;
+    try {
+      const image = await refreshImageOnce({ url: failedImage, size: 'thumb', token, signal: imageRefreshSignal });
+      if (!image) {
+        console.error(`Unable to refresh corporate menu image for item ${itemId}: no new image URL was returned.`);
+        return;
+      }
+      setMenuItems((current) => current.map((item) => (
+        item.id === itemId && item.image_url === failedImage
+          ? { ...item, image_url: image }
+          : item
+      )));
+    } catch (refreshError) {
+      if (refreshError?.name === 'AbortError' || refreshError?.code === 'ABORT_ERR') return;
+      console.error(`Unable to refresh corporate menu image for item ${itemId}:`, refreshError);
+    }
   };
 
   const handleVendorChange = (option) => {
@@ -611,15 +646,30 @@ export default function CorporateCateringPage() {
           ) : !menuItems.length ? (
             <p className="corporate-empty">This location has no currently available menu items.</p>
           ) : (
-            <div className="corporate-menu-picker">
-              {menuItems.map((item) => {
+            <>
+              <div className="corporate-menu-picker-tools">
+                <label className="corporate-menu-picker-search">
+                  <IconSearch size={17} aria-hidden="true" />
+                  <span className="corporate-sr-only">Search menu items</span>
+                  <input
+                    type="search"
+                    value={menuSearch}
+                    onChange={(event) => { setMenuSearch(event.target.value); setMenuPage(1); }}
+                    placeholder="Search menu items..."
+                    aria-label="Search menu items"
+                  />
+                </label>
+                <span className="corporate-menu-picker-count">{filteredMenuItems.length} {filteredMenuItems.length === 1 ? 'item' : 'items'}</span>
+              </div>
+              {visibleMenuItems.length ? <div className="corporate-menu-picker">
+              {visibleMenuItems.map((item) => {
                 const selected = selectedMenuIdSet.has(item.id);
                 const unavailable = menuItemUnavailable(item);
                 const limit = menuQuantityLimit(item);
                 return (
                   <article className={`corporate-menu-card${selected ? ' is-selected' : ''}${unavailable ? ' is-unavailable' : ''}`} key={item.id}>
                     <div className="corporate-menu-card__media">
-                      <SmartImage src={item.image_url} alt={item.name} className="corporate-menu-card__image" loading="lazy" />
+                      <SmartImage src={item.image_url} alt={item.name} className="corporate-menu-card__image" loading="lazy" onError={() => refreshMenuItemImage(item.id, item.image_url)} />
                       {selected && (
                         <span className="corporate-menu-card__check"><IconCheck size={14} stroke={2.4} /></span>
                       )}
@@ -661,7 +711,16 @@ export default function CorporateCateringPage() {
                   </article>
                 );
               })}
-            </div>
+              </div> : <p className="corporate-empty">No menu items match your search. Try another term.</p>}
+              <Pagination
+                currentPage={menuPage}
+                totalPages={menuTotalPages}
+                totalItems={filteredMenuItems.length}
+                itemsPerPage={MENU_PAGE_SIZE}
+                label="menu items"
+                onPageChange={setMenuPage}
+              />
+            </>
           )}
 
           <div className="corporate-form__footer">
