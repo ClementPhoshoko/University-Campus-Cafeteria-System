@@ -138,7 +138,7 @@ function ReportKpiSkeleton() {
 function CorporateReportSkeleton() {
   return (
     <div className="admin-report-stack corporate-report-skeleton" role="status" aria-label="Loading corporate report" aria-busy="true">
-      <section className="admin-kpis" aria-hidden="true">
+      <section className="admin-reports__kpis" aria-hidden="true">
         {[0, 1, 2, 3].map((key) => <ReportKpiSkeleton key={key} />)}
       </section>
 
@@ -200,7 +200,7 @@ function SalesReport() {
 
   return (
     <div className="admin-report-stack">
-      <section className="admin-kpis" aria-label="Sales summary">
+      <section className="admin-reports__kpis" aria-label="Sales summary">
         <StatTile label="Revenue" value={formatCurrency(summary.revenue)} trend={summary.revenueDelta} tone="blue" />
         <StatTile label="Orders" value={summary.orders.toLocaleString()} trend={summary.ordersDelta} tone="green" />
         <StatTile label="Avg basket" value={`R ${summary.avgBasket.toFixed(2)}`} trend={summary.basketDelta} tone="blue" />
@@ -344,7 +344,7 @@ function VendorPerformanceReport() {
 
   return (
     <div className="admin-report-stack">
-      <section className="admin-kpis" aria-label="Vendor performance summary">
+      <section className="admin-reports__kpis" aria-label="Vendor performance summary">
         <StatTile label="Top vendor revenue" value={formatCurrency(summary.topRevenue)} sub="Library Bistro" tone="blue" />
         <StatTile label="Top vendor orders" value={summary.topOrders} sub="Library Bistro" tone="green" />
         <StatTile label="Avg prep time" value={summary.avgPrep} sub="across vendors" tone="amber" />
@@ -489,7 +489,7 @@ function DemandReport() {
 
   return (
     <div className="admin-report-stack">
-      <section className="admin-kpis" aria-label="Demand summary">
+      <section className="admin-reports__kpis" aria-label="Demand summary">
         <StatTile label="Planned" value={plannedVsActual.planned.toLocaleString()} sub="units this period" tone="blue" />
         <StatTile label="Ordered" value={plannedVsActual.ordered.toLocaleString()} sub={`${Math.round((plannedVsActual.ordered / plannedVsActual.planned) * 100)}% of plan`} tone="green" />
         <StatTile label="Produced" value={plannedVsActual.produced.toLocaleString()} sub="kitchen output" tone="blue" />
@@ -605,7 +605,7 @@ function PeakReport() {
 
   return (
     <div className="admin-report-stack">
-      <section className="admin-kpis">
+      <section className="admin-reports__kpis">
         <StatTile label="Peak hour" value="13:00" sub="386 orders · daily avg" tone="blue" />
         <StatTile label="Peak day" value="Thursday" sub="728 orders · avg" tone="green" />
         <StatTile label="Lunch window" value="12:00 – 14:00" sub="62% of daily orders" tone="amber" />
@@ -753,7 +753,7 @@ export function CorporateReport({ approvalPath = '/admin/corporate-approvals' } 
 
   return (
     <div className="admin-report-stack">
-      <section className="admin-kpis">
+      <section className="admin-reports__kpis">
         <StatTile label="Orders" value={summary.orders} trend={summary.growth} tone="blue" />
         <StatTile label="Revenue" value={formatCurrency(summary.revenue)} tone="green" />
         <StatTile label="Avg order" value={formatCurrency(summary.avgOrder)} sub="per event" tone="amber" />

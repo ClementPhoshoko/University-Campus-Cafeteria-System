@@ -239,12 +239,12 @@ export default function AdminDashboardPage() {
   return (
     <div className="admin-dashboard">
       {/* KPI strip */}
-      <div className="admin-kpis__controls">
-        <span className="admin-kpis__title">OVERVIEW</span>
-        <div className="admin-kpis__dropdown">
+      <div className="admin-dashboard__kpis-controls">
+        <span className="admin-dashboard__kpis-title">OVERVIEW</span>
+        <div className="admin-dashboard__kpis-dropdown">
           <button
             type="button"
-            className="admin-kpis__period"
+            className="admin-dashboard__kpis-period"
             onClick={() => setIsOpen(!isOpen)}
           >
             <IconCalendar size={13} stroke={1.8} />
@@ -252,12 +252,12 @@ export default function AdminDashboardPage() {
             <IconChevronDown size={12} stroke={2} />
           </button>
           {isOpen && (
-            <div className="admin-kpis__dropdown-menu">
+            <div className="admin-dashboard__kpis-dropdown-menu">
               {PERIOD_OPTIONS.map((option) => (
                 <button
                   key={option.value}
                   type="button"
-                  className={`admin-kpis__dropdown-item${period === option.value ? ' admin-kpis__dropdown-item--active' : ''}`}
+                  className={`admin-dashboard__kpis-dropdown-item${period === option.value ? ' admin-dashboard__kpis-dropdown-item--active' : ''}`}
                   onClick={() => {
                     setPeriod(option.value);
                     setIsOpen(false);
@@ -270,8 +270,8 @@ export default function AdminDashboardPage() {
           )}
         </div>
       </div>
-      <div className="admin-kpis">
-        <div className="admin-kpis__row">
+      <div className="admin-dashboard__kpis">
+        <div className="admin-dashboard__kpis-row">
           {KPIS.map((kpi, idx) => (
             <KpiItem key={kpi.id} kpi={kpi} showDivider={idx < KPIS.length - 1} />
           ))}
