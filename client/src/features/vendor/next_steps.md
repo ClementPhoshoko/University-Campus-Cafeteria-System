@@ -114,3 +114,12 @@ Corporate catering now runs end to end behind migrations `031`, `034`–`040`. A
 - [x] Verify slot pause/full behavior against the employee picker and checkout. Reconcile stock reservations and slot counts in staging before enabling production traffic.
 - Verify quote totals, re-approval sequence `2`, dispatch, delivery confirmation, and notification dedupe against the target Supabase project using `CORPORATE_CATERING_VERIFICATION.md`.
 - Update this roadmap as each phase ships; do not mark schema, API, UI, or rollout work complete until all dependent surfaces agree.
+
+### 6. Finance account and approval readiness
+
+The `finance` role and `/finance` approval surface are implemented, but the configured Supabase project currently has no users assigned the `finance` role. Admin mock finance accounts are demonstration data only.
+
+- [ ] Provision or identify the real finance staff account through the approved identity flow, then grant it the `finance` role through Admin → Users & Roles.
+- [ ] Verify that the finance user can review and decide corporate approvals, including sequence `2`, and access the corporate report.
+- [ ] Verify that finance access does not expose admin-only user, vendor, or configuration controls.
+- [ ] Confirm whether finance approvers should see every cost centre or only assigned cost centres/business units. If access must be scoped, define the ownership data and enforce it in the API and database RPCs before production use.
