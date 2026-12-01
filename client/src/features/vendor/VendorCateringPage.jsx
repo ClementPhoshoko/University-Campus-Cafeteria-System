@@ -3,6 +3,7 @@ import {
   IconBuilding,
   IconCheck,
   IconChevronLeft,
+  IconChevronRight,
   IconFileText,
   IconRefresh,
   IconTruck,
@@ -11,6 +12,7 @@ import Pagination from '../../components/ui/Pagination.jsx';
 import PrimaryButton from '../../components/PrimaryButton.jsx';
 import Skeleton from '../../components/ui/Skeleton.jsx';
 import { useConfirm } from '../../components/confirmation/ConfirmProvider.jsx';
+import '../../components/cards/CardSkeletonShimmer.css';
 import {
   createVendorCateringQuote,
   dispatchVendorCateringOrder,
@@ -23,6 +25,7 @@ import {
 import './vendor-catering.css';
 
 const PAGE_SIZE = 8;
+const SHIMMER = 'home_card-skeleton-shimmer';
 const money = new Intl.NumberFormat('en-ZA', { style: 'currency', currency: 'ZAR' });
 const dateTimeFormat = new Intl.DateTimeFormat('en-ZA', {
   day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit',
@@ -61,6 +64,48 @@ function statusTone(status) {
   return 'info';
 }
 
+function VendorRequestSkeleton() {
+  return (
+    <div className="vendor-catering__request-skeleton" aria-hidden="true">
+      <div className="vendor-catering__request-skeleton-top">
+        <Skeleton className={`${SHIMMER} vendor-catering__request-skeleton-title`} />
+        <Skeleton className={`${SHIMMER} vendor-catering__request-skeleton-badge`} />
+      </div>
+      <div className="vendor-catering__request-skeleton-meta">
+        <Skeleton className={`${SHIMMER} vendor-catering__request-skeleton-line`} />
+        <Skeleton className={`${SHIMMER} vendor-catering__request-skeleton-line vendor-catering__request-skeleton-line--short`} />
+      </div>
+      <div className="vendor-catering__request-skeleton-foot">
+        <Skeleton className={`${SHIMMER} vendor-catering__request-skeleton-total`} />
+        <Skeleton className={`${SHIMMER} vendor-catering__request-skeleton-state`} />
+      </div>
+    </div>
+  );
+}
+
+function VendorDetailSkeleton() {
+  return (
+    <div className="vendor-catering__detail-skeleton" aria-hidden="true">
+      <div className="vendor-catering__detail-skeleton-head">
+        <Skeleton className={`${SHIMMER} vendor-catering__detail-skeleton-title`} />
+        <Skeleton className={`${SHIMMER} vendor-catering__detail-skeleton-badge`} />
+      </div>
+      <div className="vendor-catering__detail-skeleton-facts">
+        {Array.from({ length: 6 }, (_, index) => (
+          <div key={index}><Skeleton className={`${SHIMMER} vendor-catering__detail-skeleton-label`} /><Skeleton className={`${SHIMMER} vendor-catering__detail-skeleton-value`} /></div>
+        ))}
+      </div>
+      <div className="vendor-catering__detail-skeleton-items">
+        {Array.from({ length: 3 }, (_, index) => <Skeleton key={index} className={`${SHIMMER} vendor-catering__detail-skeleton-item`} />)}
+      </div>
+      <div className="vendor-catering__detail-skeleton-action">
+        <Skeleton className={`${SHIMMER} vendor-catering__detail-skeleton-title`} />
+        <Skeleton className={`${SHIMMER} vendor-catering__detail-skeleton-button`} />
+      </div>
+    </div>
+  );
+}
+
 export default function VendorCateringPage({ vendorId, vendorName, token, onBack }) {
   const confirm = useConfirm();
   const [requests, setRequests] = useState([]);
@@ -89,7 +134,9 @@ export default function VendorCateringPage({ vendorId, vendorName, token, onBack
       .catch((err) => {
         if (err.name !== 'AbortError') setError(err.message || 'Could not load catering requests.');
       })
-      .finally(() => setLoadingList(false));
+      .finally(() => {
+        if (!controller.signal.aborted) setLoadingList(false);
+      });
     return () => controller.abort();
   }, [token, vendorId, page, refreshKey]);
 
@@ -99,6 +146,7 @@ export default function VendorCateringPage({ vendorId, vendorName, token, onBack
       return undefined;
     }
     const controller = new AbortController();
+    setDetail(null);
     setLoadingDetail(true);
     setNotice('');
     getVendorCateringOrder(selectedId, { token, signal: controller.signal })
@@ -106,7 +154,9 @@ export default function VendorCateringPage({ vendorId, vendorName, token, onBack
       .catch((err) => {
         if (err.name !== 'AbortError') setError(err.message || 'Could not load catering request details.');
       })
-      .finally(() => setLoadingDetail(false));
+      .finally(() => {
+        if (!controller.signal.aborted) setLoadingDetail(false);
+      });
     return () => controller.abort();
   }, [token, selectedId, refreshKey]);
 
@@ -133,7 +183,11 @@ export default function VendorCateringPage({ vendorId, vendorName, token, onBack
     } : defaultQuoteForm());
   }, [draftQuote?.id]);
 
-  const refresh = useCallback(() => setRefreshKey((key) => key + 1), []);
+  const refresh = useCallback(() => {
+    setDetail(null);
+    setLoadingDetail(Boolean(selectedId));
+    setRefreshKey((key) => key + 1);
+  }, [selectedId]);
 
   const updateQuote = (field) => (event) => {
     setQuoteForm((current) => ({ ...current, [field]: event.target.value }));
@@ -266,11 +320,13 @@ export default function VendorCateringPage({ vendorId, vendorName, token, onBack
       {error && <p className="vendor-catering__alert vendor-catering__alert--error" role="alert">{error}</p>}
       {notice && <p className="vendor-catering__alert vendor-catering__alert--success" role="status">{notice}</p>}
 
-      <div className="vendor-catering__grid">
+      <div className={`vendor-catering__grid${selectedId ? ' has-detail' : ''}`}>
         <section className="vendor-catering__panel">
           <h4><IconFileText size={17} /> Requests</h4>
           {loadingList ? (
-            <div className="vendor-catering__skeletons"><Skeleton /><Skeleton /><Skeleton /></div>
+            <div className="vendor-catering__skeletons" aria-label="Loading catering requests">
+              {Array.from({ length: 4 }, (_, index) => <VendorRequestSkeleton key={index} />)}
+            </div>
           ) : requests.length === 0 ? (
             <p className="vendor-catering__empty">No corporate catering requests yet.</p>
           ) : (
@@ -280,7 +336,12 @@ export default function VendorCateringPage({ vendorId, vendorName, token, onBack
                   key={request.orderId}
                   type="button"
                   className={`vendor-catering__request${selectedId === request.orderId ? ' is-active' : ''}`}
-                  onClick={() => setSelectedId(request.orderId)}
+                  onClick={() => {
+                    if (selectedId === request.orderId) return;
+                    setDetail(null);
+                    setLoadingDetail(true);
+                    setSelectedId(request.orderId);
+                  }}
                 >
                   <span className="vendor-catering__request-top">
                     <strong>{request.eventName}</strong>
@@ -288,11 +349,15 @@ export default function VendorCateringPage({ vendorId, vendorName, token, onBack
                       {formatStatus(request.approvalStatus)}
                     </span>
                   </span>
-                  <span>{request.reference} · {request.attendees} attendees</span>
-                  <span>{formatDateTime(request.requiredDeliveryAt)}</span>
+                  <span className="vendor-catering__request-meta">
+                    <span><small>Reference</small><strong>{request.reference}</strong></span>
+                    <span><small>Guests</small><strong>{request.attendees}</strong></span>
+                    <span className="vendor-catering__request-delivery"><small>Delivery</small><strong>{formatDateTime(request.requiredDeliveryAt)}</strong></span>
+                    <span><small>Vendor status</small><strong>{formatStatus(request.orderStatus)}</strong></span>
+                  </span>
                   <span className="vendor-catering__request-foot">
                     <strong>{money.format(Number(request.total || 0))}</strong>
-                    <span>{formatStatus(request.orderStatus)}</span>
+                    <IconChevronRight size={16} aria-hidden="true" />
                   </span>
                 </button>
               ))}
@@ -308,10 +373,15 @@ export default function VendorCateringPage({ vendorId, vendorName, token, onBack
           />
         </section>
 
-        <section className="vendor-catering__panel vendor-catering__detail">
+        <section
+          className="vendor-catering__panel vendor-catering__detail"
+          aria-hidden={!selectedId}
+          aria-busy={loadingDetail}
+          inert={!selectedId ? true : undefined}
+        >
           <h4><IconBuilding size={17} /> Request detail</h4>
           {loadingDetail ? (
-            <div className="vendor-catering__skeletons"><Skeleton /><Skeleton /><Skeleton /><Skeleton /></div>
+            <VendorDetailSkeleton />
           ) : !detail ? (
             <p className="vendor-catering__empty">Select a request to review its quote and delivery status.</p>
           ) : (
