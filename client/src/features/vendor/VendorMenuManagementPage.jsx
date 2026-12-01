@@ -3,6 +3,7 @@ import { IconArchive, IconArrowLeft, IconCategory, IconChevronDown, IconChevronR
 import PrimaryButton from '../../components/PrimaryButton.jsx';
 import { useConfirm } from '../../components/confirmation/ConfirmProvider.jsx';
 import Pagination from '../../components/ui/Pagination.jsx';
+import SmartImage from '../../components/ui/SmartImage.jsx';
 import Skeleton from '../../components/ui/Skeleton.jsx';
 import { getCache, invalidateCachePattern, setCache } from '../../services/cache.js';
 import { useAuth } from '../../hooks/useAuth.js';
@@ -429,7 +430,7 @@ export default function VendorMenuManagementPage({ vendorId, vendorName, onBack,
               {items.map((item) => <article className="vendor-menu-management__row" key={item.id}>
                 <div className="vendor-menu-management__item-copy">
                   {item.image_url
-                    ? <img className="vendor-menu-management__item-image" src={item.image_url} alt={item.name} loading="lazy" />
+                    ? <SmartImage className="vendor-menu-management__item-image" src={item.image_url} alt={item.name} loading="lazy" refreshSize="thumb" token={token} />
                     : <span className="vendor-menu-management__item-image vendor-menu-management__item-image--empty" aria-label="No item image"><IconPhoto size={20} /></span>}
                   <div className="vendor-menu-management__item-details">
                     <strong>{item.name}</strong>

@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react';
 import { IconAlertTriangle, IconArchive, IconClockHour4, IconMapPin, IconPencil } from '@tabler/icons-react';
 import PrimaryButton from '../../../components/PrimaryButton.jsx';
 import CustomDropdown from '../../../components/ui/CustomDropdown.jsx';
+import SmartImage from '../../../components/ui/SmartImage.jsx';
+import { useAuth } from '../../../hooks/useAuth.js';
 
 export const formatMoney = (amount, currency = 'ZAR') => new Intl.NumberFormat('en-ZA', { style: 'currency', currency }).format(Number(amount || 0));
 export const formatStatus = (status = '') => status.replaceAll('_', ' ');
@@ -95,6 +97,7 @@ export function OrderCard({ order, busy, urgent, onStatus }) {
 }
 
 export function MenuItemCard({ item, busy, onSave, onEdit, onArchive, canManage = false }) {
+  const { session } = useAuth();
   const [status, setStatus] = useState(item.status);
   useEffect(() => setStatus(item.status), [item.status]);
   const saveStatus = async (nextStatus) => {
@@ -105,7 +108,7 @@ export function MenuItemCard({ item, busy, onSave, onEdit, onArchive, canManage 
 
   return <article className="vendor-menu-item">
     <div className="vendor-menu-item__content">
-      {item.image_url && <img className="vendor-menu-item__image" src={item.image_url} alt={item.name} loading="lazy" />}
+      {item.image_url && <SmartImage className="vendor-menu-item__image" src={item.image_url} alt={item.name} loading="lazy" refreshSize="thumb" token={session?.access_token} />}
       <div className="vendor-menu-item__details">
         <div className="vendor-menu-item__heading">
           <div className="vendor-menu-item__identity">

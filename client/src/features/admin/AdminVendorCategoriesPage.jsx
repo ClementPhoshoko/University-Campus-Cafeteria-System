@@ -311,6 +311,8 @@ export default function AdminVendorCategoriesPage() {
                     className="admin-vendor-categories__image"
                     width={92}
                     height={72}
+                    refreshSize="card"
+                    token={token}
                   />
                   <div className="admin-vendor-categories__details">
                     <strong>{category.name}</strong>

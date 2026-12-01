@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { IMAGE_REFRESH_COOLDOWN_MS } from '../../services/imageRefresh.js';
+import { IMAGE_REFRESH_COOLDOWN_MS, refreshImageOnce } from '../../services/imageRefresh.js';
 
 const DEFAULT_RETRY_AFTER_MS = IMAGE_REFRESH_COOLDOWN_MS + 1000;
 
@@ -14,20 +14,39 @@ export default function SmartImage({
   width,
   height,
   eager = false,
+  refreshSize,
+  token,
+  signal,
   style,
   onError,
   retryAfterMs = DEFAULT_RETRY_AFTER_MS,
   ...rest
 }) {
   const current = src || '';
+  const [refreshedSrc, setRefreshedSrc] = useState('');
+  const displaySrc = refreshedSrc || current;
   const [failedSrc, setFailedSrc] = useState(null);
 
   const handleError = (event) => {
-    setFailedSrc(current);
+    setFailedSrc(displaySrc);
     onError?.(event);
+    if (refreshSize && token && displaySrc) {
+      refreshImageOnce({ url: displaySrc, size: refreshSize, token, signal })
+        .then((nextUrl) => {
+          if (!nextUrl) return;
+          setRefreshedSrc(nextUrl);
+          setFailedSrc(null);
+        })
+        .catch((error) => {
+          if (error?.name !== 'AbortError' && error?.code !== 'ABORT_ERR') {
+            console.error('Unable to refresh image URL:', error);
+          }
+        });
+    }
   };
 
   useEffect(() => {
+    setRefreshedSrc('');
     setFailedSrc(null);
   }, [current]);
 
@@ -37,13 +56,13 @@ export default function SmartImage({
     return () => window.clearTimeout(timer);
   }, [failedSrc, retryAfterMs]);
 
-  if (!current || failedSrc === current) {
+  if (!current || failedSrc === displaySrc) {
     return <img src={FALLBACK} alt={alt} className={className} width={width} height={height} loading="lazy" decoding="async" style={style} {...rest} />;
   }
 
   return (
     <img
-      src={current}
+      src={displaySrc}
       alt={alt}
       className={className}
       width={width}

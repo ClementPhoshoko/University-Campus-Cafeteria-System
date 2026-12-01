@@ -20,10 +20,10 @@ import emptyStateAvatar from '../../assets/avatars/Disappointed_Student_with_Err
 import SmartImage from '../../components/ui/SmartImage.jsx';
 import { AddVendorModal } from './VendorForms.jsx';
 
-function VendorLogo({ src, alt }) {
+function VendorLogo({ src, alt, token }) {
   return (
     <div className="admin-vendors__vendor-logo">
-      <SmartImage src={src} alt={alt || ''} width={44} height={44} />
+      <SmartImage src={src} alt={alt || ''} width={44} height={44} refreshSize="icon" token={token} />
     </div>
   );
 }
@@ -518,7 +518,7 @@ export default function AdminVendorList() {
                     <tr key={vendor.id}>
                       <td>
                         <div className="admin-vendors__vendor-cell">
-                          <VendorLogo src={vendor.logo_url} alt={vendor.name} />
+                          <VendorLogo src={vendor.logo_url} alt={vendor.name} token={token} />
                           <div className="admin-vendors__vendor-info">
                             <span className="admin-vendors__vendor-name">{vendor.name}</span>
                             <span className="admin-vendors__vendor-desc">{vendor.description}</span>
@@ -635,7 +635,7 @@ export default function AdminVendorList() {
                         </td>
                         <td>
                           <div className="admin-vendors__vendor-cell">
-                            <VendorLogo src={vendor.logo_url} alt={vendor.name} />
+                            <VendorLogo src={vendor.logo_url} alt={vendor.name} token={token} />
                             <div className="admin-vendors__vendor-info">
                               <span className="admin-vendors__vendor-name">{vendor.name}</span>
                               <span className="admin-vendors__vendor-desc">{vendor.description}</span>

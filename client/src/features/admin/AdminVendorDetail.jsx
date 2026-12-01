@@ -526,7 +526,7 @@ export default function AdminVendorDetail() {
       <header className="vd-hero">
         <div className="vd-hero__cover">
           {vendor.logo_url ? (
-            <SmartImage src={vendor.logo_url} alt={vendor.name} eager width={240} height={240} />
+            <SmartImage src={vendor.logo_url} alt={vendor.name} eager width={240} height={240} refreshSize="icon" token={token} />
           ) : (
             <div className="vd-hero__placeholder"><IconBuildingStore size={44} stroke={1.2} /></div>
           )}
