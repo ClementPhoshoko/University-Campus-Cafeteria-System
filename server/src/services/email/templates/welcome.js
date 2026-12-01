@@ -1,5 +1,14 @@
 import baseLayout, { ctaButton } from './baseLayout.js';
 
+function escapeHtml(value) {
+  return String(value ?? '')
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+    .replaceAll("'", '&#39;');
+}
+
 const FEATURES = [
   'Browse menus from our cafeterias',
   'Order ahead and choose your pickup time',
@@ -7,7 +16,8 @@ const FEATURES = [
 ];
 
 export default function welcome({ userName, appUrl }) {
-  const startUrl = appUrl || '#';
+  const startUrl = escapeHtml(appUrl || '#');
+  const safeUserName = escapeHtml(userName || 'there');
   const list = FEATURES.map(
     (text) => `
       <tr>
@@ -20,8 +30,8 @@ export default function welcome({ userName, appUrl }) {
     title: 'Welcome aboard!',
     subtitle: 'Your account is ready',
     content: `
-      <p style="margin:0 0 14px;class="e-body" style="font-size:15px;line-height:1.65;color:#374151;">Hi <strong style="color:#111827;">${userName}</strong>,</p>
-      <p style="margin:0 0 18px;class="e-body" style="font-size:15px;line-height:1.65;color:#374151;">
+      <p class="e-body" style="margin:0 0 14px;font-size:15px;line-height:1.65;color:#374151;">Hi <strong style="color:#111827;">${safeUserName}</strong>,</p>
+      <p class="e-body" style="margin:0 0 18px;font-size:15px;line-height:1.65;color:#374151;">
         You have just created a new account on <strong style="color:#111827;">Merchant Munchies</strong>.
         Here's what you can do:
       </p>

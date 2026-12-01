@@ -4,6 +4,8 @@ import orderReadyEmail from './email/templates/orderReady.js';
 import orderStatusEmail from './email/templates/orderStatus.js';
 import cartExpiringSoonEmail from './email/templates/cartExpiringSoon.js';
 import cartExpiredEmail from './email/templates/cartExpired.js';
+import notificationUpdateEmail from './email/templates/notificationUpdate.js';
+import corporateUpdateEmail from './email/templates/corporateUpdate.js';
 
 /**
  * Rich-email adapter for dispatchNotification.
@@ -102,6 +104,8 @@ export async function sendNotificationEmail(payload = {}, deps = {}) {
   const {
     to,
     subject,
+    body,
+    userName: emailUserName,
     html,
     eventKey,
     context = {},
@@ -114,7 +118,7 @@ export async function sendNotificationEmail(payload = {}, deps = {}) {
   }
 
   const safeContext = context && typeof context === 'object' && !Array.isArray(context) ? context : {};
-  const rawUserName = firstValue(safeContext, ['userName', 'user_name', 'fullName', 'full_name']);
+  const rawUserName = emailUserName ?? firstValue(safeContext, ['userName', 'user_name', 'fullName', 'full_name']);
   const fallbackName = typeof to === 'string' && to.includes('@') ? to.split('@')[0] : 'there';
   const userName = safeText(rawUserName, fallbackName);
   const vendorName = safeText(firstValue(safeContext, ['vendorName', 'vendor_name']), '');
@@ -129,11 +133,35 @@ export async function sendNotificationEmail(payload = {}, deps = {}) {
   ]), collectionTime);
   const total = safeAmount(firstValue(safeContext, ['total', 'orderTotal', 'order_total']), 0);
   const genericHtml = typeof html === 'string' ? html : '';
+  const hasActionPath = Boolean(metadata?.actionPath);
   const actionUrl = absoluteActionUrl(metadata?.actionPath);
 
-  let renderedHtml = genericHtml;
+  let renderedHtml = notificationUpdateEmail({
+    title: subject,
+    body,
+    userName,
+    actionUrl: hasActionPath ? actionUrl : '',
+  });
   try {
     switch (eventKey) {
+      case 'corporate.approved':
+      case 'corporate.rejected':
+      case 'corporate.quote_submitted':
+      case 'corporate.quote_accepted':
+      case 'corporate.quote_rejected':
+      case 'corporate.reapproval_required':
+      case 'corporate.dispatched':
+      case 'corporate.delivered':
+        renderedHtml = corporateUpdateEmail({
+          eventKey,
+          title: subject,
+          body,
+          userName,
+          orderReference: safeText(firstValue(safeContext, ['orderReference', 'order_reference']), ''),
+          vendorName,
+          actionUrl: hasActionPath ? actionUrl : '',
+        });
+        break;
       case 'order.placed':
       case 'order.payment_confirmed':
         renderedHtml = orderConfirmedEmail({
@@ -181,11 +209,21 @@ export async function sendNotificationEmail(payload = {}, deps = {}) {
         });
         break;
       default:
-        renderedHtml = genericHtml;
+        renderedHtml = notificationUpdateEmail({
+          title: subject,
+          body: body || (genericHtml ? 'You have a new update from Merchant Munchies.' : undefined),
+          userName,
+          actionUrl: hasActionPath ? actionUrl : '',
+        });
     }
   } catch (error) {
     console.error(`[Notification email] Template rendering failed for ${eventKey || 'unknown event'}:`, error);
-    renderedHtml = genericHtml;
+    renderedHtml = notificationUpdateEmail({
+      title: subject,
+      body,
+      userName,
+      actionUrl: hasActionPath ? actionUrl : '',
+    });
   }
 
   return sender({ to, subject, html: renderedHtml });

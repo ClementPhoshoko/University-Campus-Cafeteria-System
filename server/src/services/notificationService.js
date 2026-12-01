@@ -169,6 +169,8 @@ export async function dispatchNotification(
     const result = await send({
       to: profile.email,
       subject: title,
+      body,
+      userName: renderContext.userName,
       html: buildEmailHtml({ title, body, actionPath }),
       eventKey,
       context: storedContext,
