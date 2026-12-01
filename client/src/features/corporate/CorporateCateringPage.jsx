@@ -208,7 +208,7 @@ function ReasonModal({ config, value, onChange, onSubmit, onCancel, saving }) {
 }
 
 export default function CorporateCateringPage() {
-  const { session } = useAuth();
+  const { session, sessionReady } = useAuth();
   const { roles, loading: rolesLoading } = useRoles();
   const confirm = useConfirm();
   const token = session?.access_token;
@@ -258,6 +258,7 @@ export default function CorporateCateringPage() {
   const [loadingVendors, setLoadingVendors] = useState(true);
   const [loadingRequests, setLoadingRequests] = useState(true);
   const [error, setError] = useState('');
+  const requestsLoading = loadingRequests || (activeView === VIEW_REQUESTS && !sessionReady);
 
   const setActiveView = useCallback((view) => {
     setSearchParams(view === VIEW_REQUESTS ? {} : { view: VIEW_NEW });
@@ -333,8 +334,8 @@ export default function CorporateCateringPage() {
   }, [token, activeView]);
 
   useEffect(() => {
-    if (!token || activeView !== VIEW_REQUESTS) {
-      setLoadingRequests(false);
+    if (activeView !== VIEW_REQUESTS || !token) {
+      if (activeView !== VIEW_REQUESTS || sessionReady) setLoadingRequests(false);
       return undefined;
     }
     const controller = new AbortController();
@@ -347,9 +348,11 @@ export default function CorporateCateringPage() {
       .catch((err) => {
         if (err.name !== 'AbortError') setError(err.message || 'Could not load catering requests.');
       })
-      .finally(() => setLoadingRequests(false));
+      .finally(() => {
+        if (!controller.signal.aborted) setLoadingRequests(false);
+      });
     return () => controller.abort();
-  }, [token, activeView, page, refreshKey]);
+  }, [token, activeView, page, refreshKey, sessionReady]);
 
   useEffect(() => {
     setMenuSearch('');
@@ -831,7 +834,7 @@ export default function CorporateCateringPage() {
 
           <div className={`corporate-request-workspace${detailId ? ' has-detail' : ''}`}>
           <div className="corporate-request-pane">
-          {loadingRequests ? (
+          {requestsLoading ? (
             <div className="corporate-request-skeletons" aria-hidden="true">
               {[0, 1, 2].map((index) => <RequestSkeleton key={index} />)}
             </div>
