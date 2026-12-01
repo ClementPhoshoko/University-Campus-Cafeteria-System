@@ -16,6 +16,10 @@ import {
   IconLeaf,
   IconAlertTriangle,
   IconChartBar,
+  IconUsers,
+  IconShoppingBag,
+  IconStar,
+  IconBuilding,
 } from '@tabler/icons-react';
 import {
   ResponsiveContainer,
@@ -66,20 +70,40 @@ function formatCorporateWhen(value) {
 }
 
 function StatTile({ label, value, sub, trend, icon: Icon, tone = 'blue' }) {
+  const MetricIcon = Icon || ({
+    Revenue: IconChartLine,
+    Orders: IconReceipt,
+    'Avg basket': IconShoppingBag,
+    'New customers': IconUsers,
+    'Top vendor revenue': IconBuildingStore,
+    'Top vendor orders': IconReceipt,
+    'Avg prep time': IconClock,
+    'Avg rating': IconStar,
+    Planned: IconCalendar,
+    Ordered: IconReceipt,
+    Produced: IconBuildingStore,
+    'Peak hour': IconClock,
+    'Peak day': IconCalendar,
+    'Lunch window': IconClock,
+    'Quiet hours': IconClock,
+    'Active cost centres': IconBuilding,
+    'Avg order': IconReceipt,
+  }[label] || IconChartBar);
+
   return (
     <div className={`admin-kpi admin-kpi--${tone}`}>
-      <span className="admin-kpi__label">
-        {Icon && <Icon size={14} stroke={1.8} style={{ marginRight: 6, verticalAlign: 'text-bottom' }} />}
-        {label}
-      </span>
-      <span className="admin-kpi__value">{value}</span>
-      {sub && <span className="admin-kpi__sub">{sub}</span>}
-      {trend && (
-        <div className="admin-kpi__foot">
-          <IconTrendingUp size={14} stroke={2} />
-          <span className="admin-kpi__delta admin-kpi__delta--up">{trend}</span>
-        </div>
-      )}
+      <span className="admin-kpi__icon-wrap"><MetricIcon size={22} stroke={1.8} /></span>
+      <div className="admin-kpi__body">
+        <span className="admin-kpi__label">{label}</span>
+        <span className="admin-kpi__value">{value}</span>
+        {sub && <span className="admin-kpi__sub">{sub}</span>}
+        {trend && (
+          <div className="admin-kpi__foot">
+            <IconTrendingUp size={14} stroke={2} />
+            <span className="admin-kpi__delta admin-kpi__delta--up">{trend}</span>
+          </div>
+        )}
+      </div>
     </div>
   );
 }
@@ -94,6 +118,19 @@ function SectionHeader({ eyebrow, title, sub, actions }) {
       </div>
       {actions && <div className="admin-report-section__actions">{actions}</div>}
     </header>
+  );
+}
+
+function ReportKpiSkeleton() {
+  return (
+    <div className="admin-kpi" aria-hidden="true">
+      <Skeleton className="admin-kpi__skeleton-icon" />
+      <div className="admin-kpi__body">
+        <Skeleton className="admin-kpi__skeleton-label" />
+        <Skeleton className="admin-kpi__skeleton-value" />
+        <Skeleton className="admin-kpi__skeleton-sub" />
+      </div>
+    </div>
   );
 }
 
@@ -397,14 +434,13 @@ function DemandReport() {
         <StatTile label="Planned" value={plannedVsActual.planned.toLocaleString()} sub="units this period" tone="blue" />
         <StatTile label="Ordered" value={plannedVsActual.ordered.toLocaleString()} sub={`${Math.round((plannedVsActual.ordered / plannedVsActual.planned) * 100)}% of plan`} tone="green" />
         <StatTile label="Produced" value={plannedVsActual.produced.toLocaleString()} sub="kitchen output" tone="blue" />
-        <div className="admin-kpi admin-kpi--amber">
-          <span className="admin-kpi__label">
-            <IconAlertTriangle size={14} stroke={1.8} style={{ marginRight: 6, verticalAlign: 'text-bottom' }} />
-            Waste rate
-          </span>
-          <span className="admin-kpi__value">{plannedVsActual.wasteRate.toFixed(1)}%</span>
-          <span className="admin-kpi__sub">{plannedVsActual.unsold.toLocaleString()} unsold / {plannedVsActual.wasted.toLocaleString()} wasted</span>
-        </div>
+        <StatTile
+          label="Waste rate"
+          value={`${plannedVsActual.wasteRate.toFixed(1)}%`}
+          sub={`${plannedVsActual.unsold.toLocaleString()} unsold / ${plannedVsActual.wasted.toLocaleString()} wasted`}
+          icon={IconAlertTriangle}
+          tone="amber"
+        />
       </section>
 
       <div className="admin-order-grid">
@@ -641,7 +677,7 @@ export function CorporateReport({ approvalPath = '/admin/corporate-approvals' } 
     return (
       <div className="admin-report-stack">
         <section className="admin-kpis">
-          {[0, 1, 2, 3].map((key) => <Skeleton key={key} />)}
+          {[0, 1, 2, 3].map((key) => <ReportKpiSkeleton key={key} />)}
         </section>
         <section className="admin-card"><Skeleton /><Skeleton /><Skeleton /></section>
       </div>
