@@ -569,6 +569,7 @@
 .admin-card {
   display: flex;
   flex-direction: column;
+  min-width: 0;
   padding: var(--space-5);
   background: var(--glass-bg);
   border: 1px solid var(--glass-border);
@@ -1114,9 +1115,15 @@
 
 .admin-table {
   width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  table-layout: fixed;
   border-collapse: collapse;
   font-size: 0.82rem;
 }
+
+.admin-table th,
+.admin-table td { overflow-wrap: anywhere; }
 
 .admin-table thead th {
   position: sticky;
@@ -4552,7 +4559,7 @@
 
 .admin-order-grid {
   display: grid;
-  grid-template-columns: 1.5fr 1fr;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
   gap: var(--space-4);
   align-items: start;
 }
@@ -9692,41 +9699,39 @@ select.admin-input {
 
 /* ── Users table ── */
 
-.admin-table th:first-child,
-.admin-table td:first-child {
-  width: 240px;
-  min-width: 200px;
-  max-width: 280px;
+.admin-users-table th:first-child,
+.admin-users-table td:first-child {
+  width: 32%;
 }
 
-.admin-table th:nth-child(2),
-.admin-table td:nth-child(2) {
-  width: 120px;
+.admin-users-table th:nth-child(2),
+.admin-users-table td:nth-child(2) {
+  width: 11%;
 }
 
-.admin-table th:nth-child(3),
-.admin-table td:nth-child(3) {
-  width: 160px;
+.admin-users-table th:nth-child(3),
+.admin-users-table td:nth-child(3) {
+  width: 18%;
 }
 
-.admin-table th:nth-child(4),
-.admin-table td:nth-child(4) {
-  width: 140px;
+.admin-users-table th:nth-child(4),
+.admin-users-table td:nth-child(4) {
+  width: 18%;
 }
 
-.admin-table th:nth-child(5),
-.admin-table td:nth-child(5) {
-  width: 100px;
+.admin-users-table th:nth-child(5),
+.admin-users-table td:nth-child(5) {
+  width: 11%;
 }
 
-.admin-table th:nth-child(6),
-.admin-table td:nth-child(6) {
-  width: 120px;
+.admin-users-table th:nth-child(6),
+.admin-users-table td:nth-child(6) {
+  width: 10%;
 }
 
-.admin-table th:last-child,
-.admin-table td:last-child {
-  width: 80px;
+.admin-users-table th:last-child,
+.admin-users-table td:last-child {
+  width: 10%;
   text-align: right;
 }
 
