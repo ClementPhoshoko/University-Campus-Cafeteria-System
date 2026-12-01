@@ -4,7 +4,6 @@ import {
   IconAlertTriangle,
   IconCheck,
   IconClock,
-  IconEdit,
   IconFileText,
   IconInfoCircle,
   IconRefresh,
@@ -16,6 +15,7 @@ import Pagination from '../../components/ui/Pagination.jsx';
 import PrimaryButton from '../../components/PrimaryButton.jsx';
 import Skeleton from '../../components/ui/Skeleton.jsx';
 import { useAuth } from '../../hooks/useAuth.js';
+import '../../components/cards/CardSkeletonShimmer.css';
 import {
   decideCorporateApproval,
   getCorporateRequestForApproval,
@@ -24,6 +24,7 @@ import {
 import './corporate-catering.css';
 
 const PAGE_SIZE = 8;
+const SHIMMER = 'home_card-skeleton-shimmer';
 const money = new Intl.NumberFormat('en-ZA', { style: 'currency', currency: 'ZAR' });
 const dateTimeFormat = new Intl.DateTimeFormat('en-ZA', {
   day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit',
@@ -36,6 +37,44 @@ function formatDateTime(value) {
 
 function formatStatus(value) {
   return String(value || '').replaceAll('_', ' ');
+}
+
+function ApprovalRequestSkeleton() {
+  return (
+    <div className="corporate-approval-request-skeleton" aria-hidden="true">
+      <div className="corporate-approval-request-skeleton__top">
+        <Skeleton className={`${SHIMMER} corporate-approval-request-skeleton__title`} />
+        <Skeleton className={`${SHIMMER} corporate-approval-request-skeleton__badge`} />
+      </div>
+      <div className="corporate-approval-request-skeleton__meta">
+        <Skeleton className={`${SHIMMER} corporate-approval-request-skeleton__line`} />
+        <Skeleton className={`${SHIMMER} corporate-approval-request-skeleton__line corporate-approval-request-skeleton__line--short`} />
+      </div>
+      <div className="corporate-approval-request-skeleton__foot">
+        <Skeleton className={`${SHIMMER} corporate-approval-request-skeleton__total`} />
+        <Skeleton className={`${SHIMMER} corporate-approval-request-skeleton__state`} />
+      </div>
+    </div>
+  );
+}
+
+function ApprovalDetailSkeleton() {
+  return (
+    <div className="corporate-approval-detail-skeleton" aria-hidden="true">
+      <div className="corporate-approval-detail-skeleton__head">
+        <div><Skeleton className={`${SHIMMER} corporate-approval-detail-skeleton__ref`} /><Skeleton className={`${SHIMMER} corporate-approval-detail-skeleton__title`} /></div>
+        <Skeleton className={`${SHIMMER} corporate-approval-detail-skeleton__badge`} />
+      </div>
+      <div className="corporate-approval-detail-skeleton__facts">
+        {Array.from({ length: 6 }, (_, index) => <div key={index}><Skeleton className={SHIMMER} /><Skeleton className={SHIMMER} /></div>)}
+      </div>
+      <div className="corporate-approval-detail-skeleton__items">
+        {Array.from({ length: 3 }, (_, index) => <Skeleton key={index} className={SHIMMER} />)}
+      </div>
+      <Skeleton className={`${SHIMMER} corporate-approval-detail-skeleton__note`} />
+      <div className="corporate-approval-detail-skeleton__actions"><Skeleton className={SHIMMER} /><Skeleton className={SHIMMER} /></div>
+    </div>
+  );
 }
 
 export default function CorporateApprovalsPage() {
@@ -56,7 +95,11 @@ export default function CorporateApprovalsPage() {
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
 
-  const refresh = useCallback(() => setRefreshKey((key) => key + 1), []);
+  const refresh = useCallback(() => {
+    setDetail(null);
+    setLoadingDetail(Boolean(selectedId));
+    setRefreshKey((key) => key + 1);
+  }, [selectedId]);
 
   useEffect(() => {
     if (requestedOrderId) setSelectedId(requestedOrderId);
@@ -74,16 +117,20 @@ export default function CorporateApprovalsPage() {
       .catch((err) => {
         if (err.name !== 'AbortError') setError(err.message || 'Could not load pending approvals.');
       })
-      .finally(() => setLoadingList(false));
+      .finally(() => {
+        if (!controller.signal.aborted) setLoadingList(false);
+      });
     return () => controller.abort();
   }, [token, page, refreshKey]);
 
   useEffect(() => {
     if (!token || !selectedId) {
       setDetail(null);
+      setLoadingDetail(false);
       return undefined;
     }
     const controller = new AbortController();
+    setDetail(null);
     setLoadingDetail(true);
     setMessage('');
     getCorporateRequestForApproval(selectedId, { token, signal: controller.signal })
@@ -91,14 +138,16 @@ export default function CorporateApprovalsPage() {
       .catch((err) => {
         if (err.name !== 'AbortError') setError(err.message || 'Could not load approval details.');
       })
-      .finally(() => setLoadingDetail(false));
+      .finally(() => {
+        if (!controller.signal.aborted) setLoadingDetail(false);
+      });
     return () => controller.abort();
   }, [token, selectedId, refreshKey]);
 
   const makeDecision = async (decision) => {
     if (!detail || busy) return;
-    if ((decision === 'rejected' || decision === 'amendment_requested') && !comments.trim()) {
-      setError('Add a reason before rejecting or requesting an amendment.');
+    if (decision === 'rejected' && !comments.trim()) {
+      setError('Add a reason before rejecting this request.');
       return;
     }
     setBusy(true);
@@ -133,8 +182,8 @@ export default function CorporateApprovalsPage() {
       {error && <p className="corporate-alert corporate-alert--error" role="alert">{error}</p>}
       {message && <p className="corporate-alert corporate-alert--success" role="status">{message}</p>}
 
-      <div className="corporate-layout">
-        <section className="corporate-card">
+      <div className="corporate-layout corporate-approval-layout">
+        <section className="corporate-card corporate-approval-queue">
           <div className="corporate-card__heading">
             <IconClock size={20} />
             <div>
@@ -143,7 +192,9 @@ export default function CorporateApprovalsPage() {
             </div>
           </div>
           {loadingList ? (
-            <div className="corporate-loading"><Skeleton /><Skeleton /><Skeleton /><Skeleton /><Skeleton /></div>
+            <div className="corporate-approval-request-list-skeleton" aria-label="Loading pending requests">
+              {Array.from({ length: 4 }, (_, index) => <ApprovalRequestSkeleton key={index} />)}
+            </div>
           ) : requests.length === 0 ? (
             <p className="corporate-empty">No requests are waiting for approval.</p>
           ) : (
@@ -153,16 +204,25 @@ export default function CorporateApprovalsPage() {
                   key={request.orderId}
                   type="button"
                   className={`corporate-request${selectedId === request.orderId ? ' is-active' : ''}`}
-                  onClick={() => setSelectedId(request.orderId)}
+                  onClick={() => {
+                    if (selectedId === request.orderId) return;
+                    setDetail(null);
+                    setLoadingDetail(true);
+                    setSelectedId(request.orderId);
+                  }}
                 >
                   <span className="corporate-request__top">
                     <strong>{request.eventName}</strong>
                     <span className={`corporate-badge is-${request.reapprovalRequired ? 'error' : 'warning'}`}>
-                      {request.reapprovalRequired ? 'Quote re-approval' : (request.costCentre || 'No cost centre')}
+                      {request.reapprovalRequired ? 'Quote re-approval' : `Cost centre · ${request.costCentre || 'unassigned'}`}
                     </span>
                   </span>
-                  <span>{request.reference} · {request.vendorName}</span>
-                  <span>{formatDateTime(request.requiredDeliveryAt)} · {request.attendees} attendees</span>
+                  <span className="corporate-approval-request-meta">
+                    <span><small>Reference</small><strong>{request.reference}</strong></span>
+                    <span><small>Vendor</small><strong>{request.vendorName}</strong></span>
+                    <span><small>Delivery</small><strong>{formatDateTime(request.requiredDeliveryAt)}</strong></span>
+                    <span><small>Guests</small><strong>{request.attendees}</strong></span>
+                  </span>
                   <span className="corporate-request__foot">
                     <strong>{money.format(Number(request.total || 0))}</strong>
                   </span>
@@ -180,7 +240,7 @@ export default function CorporateApprovalsPage() {
           />
         </section>
 
-        <section className="corporate-card corporate-approval-detail">
+        <section className="corporate-card corporate-approval-detail" aria-busy={loadingDetail}>
           <div className="corporate-card__heading">
             <IconInfoCircle size={20} />
             <div>
@@ -190,14 +250,14 @@ export default function CorporateApprovalsPage() {
           </div>
 
           {loadingDetail ? (
-            <div className="corporate-loading"><Skeleton /><Skeleton /><Skeleton /><Skeleton /><Skeleton /><Skeleton /></div>
+            <ApprovalDetailSkeleton />
           ) : !detail ? (
             <p className="corporate-empty">Select a pending request to review its items and requirements.</p>
           ) : (
             <>
-              <div className="corporate-detail__head">
+              <div className="corporate-approval-summary">
                 <div>
-                  <span>{detail.request.reference}</span>
+                  <span>Request {detail.request.reference}</span>
                   <h4>{detail.request.eventName}</h4>
                 </div>
                 <span className={`corporate-badge is-${detail.request.reapprovalRequired ? 'error' : 'warning'}`}>
@@ -205,13 +265,13 @@ export default function CorporateApprovalsPage() {
                 </span>
               </div>
               {detail.request.reapprovalRequired && (
-                <p className="corporate-alert corporate-alert--success" role="status">
+                <p className="corporate-approval-callout" role="status">
                   <IconAlertTriangle size={17} />
                   <span>Accepted quote total {money.format(Number(detail.request.quotedTotal || 0))} exceeds the originally approved charge. Approve this step to release dispatch.</span>
                 </p>
               )}
 
-              <dl className="corporate-detail">
+              <dl className="corporate-approval-facts">
                 <div><dt>Requester</dt><dd>{detail.request.department || '—'}</dd></div>
                 <div><dt>Cost centre</dt><dd>{detail.request.costCentre || '—'}</dd></div>
                 <div><dt>Venue</dt><dd>{detail.request.venue}</dd></div>
@@ -220,11 +280,14 @@ export default function CorporateApprovalsPage() {
                 <div><dt>Total</dt><dd>{money.format(Number(detail.order?.total || 0))}</dd></div>
               </dl>
 
-              <ul className="corporate-detail__items">
-                {detail.items.map((item) => (
-                  <li key={item.id}><span>{item.name} × {item.quantity}</span><strong>{money.format(Number(item.lineTotal || 0))}</strong></li>
-                ))}
-              </ul>
+              <section className="corporate-approval-items">
+                <h4><IconFileText size={16} /> Items <span>{detail.items.length}</span></h4>
+                <ul className="corporate-detail__items">
+                  {detail.items.map((item) => (
+                    <li key={item.id}><span>{item.name} × {item.quantity}</span><strong>{money.format(Number(item.lineTotal || 0))}</strong></li>
+                  ))}
+                </ul>
+              </section>
 
               {detail.quotes.length > 0 && (
                 <div className="corporate-workflow-panel">
@@ -251,33 +314,27 @@ export default function CorporateApprovalsPage() {
                 </p>
               )}
 
-              <label className="corporate-field">
+              <label className="corporate-field corporate-approval-notes">
                 <span>Decision notes</span>
                 <textarea
+                  className="admin-input"
                   rows="3"
                   value={comments}
                   onChange={(event) => setComments(event.target.value)}
                   maxLength={1000}
-                  placeholder="Required when rejecting or requesting an amendment"
+                  placeholder="Required when rejecting this request"
                 />
               </label>
 
               <div className="corporate-approval-actions">
                 <PrimaryButton
+                  size="sm"
                   icon={IconCheck}
                   disabled={busy}
                   onClick={() => makeDecision('approved')}
                 >
                   Approve
                 </PrimaryButton>
-                <button
-                  type="button"
-                  className="corporate-decision corporate-decision--amend"
-                  disabled={busy}
-                  onClick={() => makeDecision('amendment_requested')}
-                >
-                  <IconEdit size={16} /> Request amendment
-                </button>
                 <button
                   type="button"
                   className="corporate-decision corporate-decision--reject"
