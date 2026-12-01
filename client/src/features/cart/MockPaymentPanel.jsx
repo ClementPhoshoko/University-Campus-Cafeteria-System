@@ -11,6 +11,8 @@ export default function MockPaymentPanel({ order, busy, error, onPay, onCancel }
 
         <div className="mock-payment__summary">
           <div><span>Order reference</span><strong>{order.reference}</strong></div>
+          {Number.isFinite(Number(order.subtotal)) && <div><span>Items</span><strong>{order.currency || 'ZAR'} {Number(order.subtotal).toFixed(2)}</strong></div>}
+          {Number.isFinite(Number(order.serviceFee)) && <div><span>Service fee</span><strong>{order.currency || 'ZAR'} {Number(order.serviceFee).toFixed(2)}</strong></div>}
           <div><span>Total due</span><strong className="mock-payment__total">{order.currency || 'ZAR'} {Number(order.total || 0).toFixed(2)}</strong></div>
         </div>
 

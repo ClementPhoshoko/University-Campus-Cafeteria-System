@@ -223,6 +223,8 @@ export default function CartPage() {
         id: res?.order?.id || null,
         collectionCode: res?.order?.collectionCode || null,
         reference: res?.order?.order_reference || 'New order',
+        subtotal: res?.order?.subtotal,
+        serviceFee: res?.order?.service_fee,
         total: res?.order?.total,
         currency: res?.order?.currency || 'ZAR',
       });

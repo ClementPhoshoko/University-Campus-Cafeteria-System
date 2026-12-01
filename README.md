@@ -1270,16 +1270,16 @@ DELETE /vendor/menu/items/:itemId
 POST   /vendor/menu/catalog-items
 ```
 
-Still planned:
+Implemented extensions:
 
 ```text
-PATCH  /vendor/menu/items/:itemId/stock
-GET    /vendor/collection-slots
-PATCH  /vendor/collection-slots/:slotId
-GET    /vendor/reports
+Location-scoped inventory and stock reservations
+Manager-controlled collection slots
+Live, vendor-scoped reports and audited CSV export
+Corporate catering quotes, approvals, delivery, and receipt confirmation
 ```
 
-The vendor workspace keeps the staff order queue and catalogue availability controls, with manager-only catalogue editing, invitations, and staff access removal. Vendor order, item, category, invitation, and staff lists are paginated by the backend; the browser requests only the visible page. Managers can view, invite, and deactivate staff only for their own vendor; admins continue to assign manager access. Staff removal deactivates the membership, revokes any matching pending staff invitations, and records an audit entry atomically. `menu_items.status` is the source of truth for customer visibility and cart eligibility: active `available` and `limited` items can be ordered, and `sold_out` or `unavailable` items cannot. Availability is shared across the vendor's locations. Dated menu tables are retained but no longer gate the live vendor, restaurant, or cart flows. Apply `server/src/docs/migrations/025_catalogue_availability_source_of_truth.sql` once before deploying the catalogue availability handlers; it carries today's published per-menu statuses into the catalogue. Apply `server/src/docs/migrations/022_protect_vendor_manager_from_staff_invite.sql` before enabling manager-issued staff invitations, `server/src/docs/migrations/023_vendor_manager_staff_roster.sql` before enabling manager staff removal, and `server/src/docs/migrations/024_vendor_order_queue_pagination.sql` before deploying server-side order queue pagination. Image upload is supported; dietary/allergen editing, option/customization management, and quantity-based stock remain planned. The schema includes `menu_item_inventory`, but the current cart and checkout do not reserve or enforce its quantities.
+The vendor workspace includes a staff order queue and catalogue availability controls, with manager-only catalogue, location inventory, collection-slot, catering, reporting, and team-management surfaces. Vendor order, item, category, invitation, and staff lists are server-paginated. Managers can view, invite, and deactivate staff only for their own vendor; admins continue to assign manager access. Staff removal deactivates the membership, revokes matching pending staff invitations, and records an audit entry atomically. `menu_items.status` remains the source of truth for customer visibility, while available stock and collection capacity are location-specific. Daily menu tables remain as legacy/planning data and do not gate live browsing, cart validation, or checkout. Dietary/allergen metadata, option groups, quantity-based inventory, corporate catering, and vendor reports are implemented. See [the vendor roadmap](client/src/features/vendor/next_steps.md) for implementation status and deployment verification details.
 
 ## Administration API namespace
 

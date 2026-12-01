@@ -42,7 +42,9 @@ export function OrderCard({ order, busy, urgent, onStatus }) {
   const [showRejectReason, setShowRejectReason] = useState(false);
   const [collectionCode, setCollectionCode] = useState('');
   const slotTime = order.collection_slot?.starts_at ? new Date(order.collection_slot.starts_at).toLocaleTimeString('en-ZA', { hour: '2-digit', minute: '2-digit' }) : null;
-  const paymentLabel = order.payment_status === 'succeeded' ? 'Paid' : formatStatus(order.payment_status || 'unknown');
+  const paymentLabel = order.order_type === 'corporate' && order.payment_method === 'cost_centre'
+    ? 'Cost centre · settled outside this app'
+    : order.payment_status === 'succeeded' ? 'Paid' : formatStatus(order.payment_status || 'unknown');
   const actionsContent = actions.length > 0 && <div className="vendor-order-card__actions">{actions.map((action) => action.status === 'rejected' ? <div key={action.status} className="vendor-order-card__reject-action">
     {showRejectReason ? <form className="vendor-order-card__form" onSubmit={(event) => { event.preventDefault(); onStatus(order, action.status, rejectReason); }}>
       <input aria-label="Reason for rejecting order" placeholder="Reason for rejection (max 500 characters)" maxLength={500} value={rejectReason} onChange={(event) => setRejectReason(event.target.value)} />
