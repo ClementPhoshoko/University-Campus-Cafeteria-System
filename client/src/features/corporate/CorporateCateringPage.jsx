@@ -30,7 +30,7 @@ import { useAuth } from '../../hooks/useAuth.js';
 import { useDebounce } from '../../hooks/useDebounce.js';
 import { useImageRefreshSignal } from '../../hooks/useImageRefreshSignal.js';
 import { useRoles } from '../../hooks/useRoles.js';
-import { listVendorMenu, listVendors } from '../../services/employeeApi.js';
+import { cancelMyOrder, listVendorMenu, listVendors } from '../../services/employeeApi.js';
 import { CACHE_TTL, getCache } from '../../services/cache.js';
 import { useFetch } from '../../hooks/useFetch.js';
 import { refreshImageOnce } from '../../services/imageRefresh.js';
@@ -50,6 +50,7 @@ const MENU_PAGE_SIZE = 6;
 const REQUESTER_ROLES = ['catering_requester'];
 const VIEW_REQUESTS = 'requests';
 const VIEW_NEW = 'new';
+const CANCELLABLE_ORDER_STATUSES = ['payment_pending', 'submitted', 'payment_confirmed', 'received_by_vendor', 'accepted'];
 const money = new Intl.NumberFormat('en-ZA', { style: 'currency', currency: 'ZAR' });
 const dateTimeFormat = new Intl.DateTimeFormat('en-ZA', {
   day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit',
@@ -100,6 +101,30 @@ function statusTone(status) {
 
 function formatStatus(value) {
   return String(value || '').replaceAll('_', ' ');
+}
+
+function canCancelRequest(request) {
+  return request.canCancel === true || CANCELLABLE_ORDER_STATUSES.includes(request.orderStatus);
+}
+
+function CorporateDetailSkeleton() {
+  return (
+    <div className="corporate-detail-skeleton" aria-hidden="true">
+      <div className="corporate-detail-skeleton__head">
+        <div><Skeleton className={`${SHIMMER} corporate-detail-skeleton__eyebrow`} /><Skeleton className={`${SHIMMER} corporate-detail-skeleton__title`} /></div>
+        <Skeleton className={`${SHIMMER} corporate-detail-skeleton__badge`} />
+      </div>
+      <div className="corporate-detail-skeleton__facts">
+        {Array.from({ length: 5 }, (_, index) => (
+          <div key={index}><Skeleton className={`${SHIMMER} corporate-detail-skeleton__label`} /><Skeleton className={`${SHIMMER} corporate-detail-skeleton__value`} /></div>
+        ))}
+      </div>
+      <div className="corporate-detail-skeleton__items">
+        {Array.from({ length: 3 }, (_, index) => <Skeleton key={index} className={`${SHIMMER} corporate-detail-skeleton__item`} />)}
+      </div>
+      <Skeleton className={`${SHIMMER} corporate-detail-skeleton__note`} />
+    </div>
+  );
 }
 
 function menuQuantityLimit(item) {
@@ -222,12 +247,14 @@ export default function CorporateCateringPage() {
   const [refreshKey, setRefreshKey] = useState(0);
   const [detailId, setDetailId] = useState('');
   const [detail, setDetail] = useState(null);
+  const [loadingDetail, setLoadingDetail] = useState(false);
   const [confirmation, setConfirmation] = useState(null);
   const [notice, setNotice] = useState('');
   const [reasonConfig, setReasonConfig] = useState(null);
   const [reasonValue, setReasonValue] = useState('');
   const [busy, setBusy] = useState(false);
   const [workflowBusy, setWorkflowBusy] = useState(false);
+  const [cancellingRequestId, setCancellingRequestId] = useState('');
   const [loadingVendors, setLoadingVendors] = useState(true);
   const [loadingRequests, setLoadingRequests] = useState(true);
   const [error, setError] = useState('');
@@ -334,13 +361,19 @@ export default function CorporateCateringPage() {
   useEffect(() => {
     if (!token || activeView !== VIEW_REQUESTS || !detailId) {
       setDetail(null);
+      setLoadingDetail(false);
       return undefined;
     }
     const controller = new AbortController();
+    setDetail(null);
+    setLoadingDetail(true);
     getMyCorporateRequest(detailId, { token, signal: controller.signal })
       .then((response) => setDetail(response))
       .catch((err) => {
         if (err.name !== 'AbortError') setError(err.message || 'Could not load request details.');
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setLoadingDetail(false);
       });
     return () => controller.abort();
   }, [token, activeView, detailId, refreshKey]);
@@ -408,6 +441,30 @@ export default function CorporateCateringPage() {
   const handleLocationChange = (option) => {
     setLocationId(option?.id || '');
     setError('');
+  };
+
+  const handleCancelRequest = async (request) => {
+    if (!canCancelRequest(request)) return;
+    const approved = await confirm({
+      title: 'Cancel this catering request?',
+      message: `Cancel ${request.reference || request.eventName}? This action cannot be undone.`,
+      confirmLabel: 'Cancel request',
+      tone: 'danger',
+    });
+    if (!approved) return;
+
+    setCancellingRequestId(request.orderId);
+    setError('');
+    setNotice('');
+    try {
+      await cancelMyOrder(request.orderId, { reason: 'Requester cancelled corporate catering request' }, { token });
+      setNotice(`${request.reference || 'Catering request'} was cancelled.`);
+      setRefreshKey((key) => key + 1);
+    } catch (err) {
+      setError(err.message || 'Could not cancel the catering request.');
+    } finally {
+      setCancellingRequestId('');
+    }
   };
 
   const handleSubmit = async (event) => {
@@ -783,29 +840,48 @@ export default function CorporateCateringPage() {
           ) : (
             <div className="corporate-request-list">
               {requests.map((request) => (
-                <button
+                <article
                   key={request.orderId}
-                  type="button"
                   className={`corporate-request${detailId === request.orderId ? ' is-active' : ''}`}
-                  onClick={() => setDetailId(request.orderId)}
                 >
-                  <span className="corporate-request__top">
-                    <strong>{request.eventName}</strong>
-                    <span className={`corporate-badge is-${statusTone(request.approvalStatus)}`}>
-                      {formatStatus(request.approvalStatus)}
+                  <button
+                    type="button"
+                    className="corporate-request__select"
+                    aria-pressed={detailId === request.orderId}
+                    onClick={() => setDetailId(request.orderId)}
+                  >
+                    <span className="corporate-request__top">
+                      <strong>{request.eventName}</strong>
+                      <span className={`corporate-badge is-${statusTone(request.approvalStatus)}`}>
+                        {formatStatus(request.approvalStatus)}
+                      </span>
                     </span>
-                  </span>
-                  <span className="corporate-request__meta">
-                    <span className="corporate-request__meta-item"><span>Reference</span><strong>{request.reference}</strong></span>
-                    <span className="corporate-request__meta-item"><span>Vendor</span><strong>{request.vendorName}</strong></span>
-                    <span className="corporate-request__meta-item"><span>Delivery</span><strong>{formatDateTime(request.requiredDeliveryAt)}</strong></span>
-                    <span className="corporate-request__meta-item"><span>Guests</span><strong>{request.attendees}</strong></span>
-                  </span>
+                    <span className="corporate-request__meta">
+                      <span className="corporate-request__meta-item"><span>Reference</span><strong>{request.reference}</strong></span>
+                      <span className="corporate-request__meta-item"><span>Vendor</span><strong>{request.vendorName}</strong></span>
+                      <span className="corporate-request__meta-item"><span>Delivery</span><strong>{formatDateTime(request.requiredDeliveryAt)}</strong></span>
+                      <span className="corporate-request__meta-item"><span>Guests</span><strong>{request.attendees}</strong></span>
+                    </span>
+                  </button>
                   <span className="corporate-request__foot">
                     <strong>{money.format(Number(request.total || 0))}</strong>
-                    <IconChevronRight size={16} />
+                    <span className="corporate-request__foot-actions">
+                      {(canCancelRequest(request) || detailId === request.orderId) && (
+                        <button
+                          type="button"
+                          className="corporate-request__cancel"
+                          aria-label={`Cancel request ${request.reference || request.eventName}`}
+                          title={canCancelRequest(request) ? 'Cancel this request' : 'This request can no longer be cancelled'}
+                          disabled={Boolean(cancellingRequestId) || !canCancelRequest(request)}
+                          onClick={() => handleCancelRequest(request)}
+                        >
+                          {cancellingRequestId === request.orderId ? 'Cancelling…' : 'Cancel'}
+                        </button>
+                      )}
+                      <IconChevronRight size={16} aria-hidden="true" />
+                    </span>
                   </span>
-                </button>
+                </article>
               ))}
             </div>
           )}
@@ -819,7 +895,11 @@ export default function CorporateCateringPage() {
           />
           </div>
 
-          {detail ? (
+          {loadingDetail ? (
+            <div className="corporate-detail" aria-busy="true" aria-label="Loading request details">
+              <CorporateDetailSkeleton />
+            </div>
+          ) : detail ? (
             <div className="corporate-detail">
               <div className="corporate-detail__head">
                 <div>

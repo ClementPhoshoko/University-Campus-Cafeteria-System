@@ -14,6 +14,7 @@ import {
 
 const db = () => supabaseAdmin;
 const LIST_PAGE_SIZE = 8;
+const CORPORATE_CANCELLABLE_STATUSES = ['payment_pending', 'submitted', 'payment_confirmed', 'received_by_vendor', 'accepted'];
 const REQUEST_SELECT = 'order_id, event_name, venue, attendee_count, cost_centre, department, approval_status, required_delivery_at, meeting_start_at, meeting_end_at, created_at, requester_user_id, accepted_quote_id, quoted_total';
 const DETAIL_SELECT = `${REQUEST_SELECT}, on_behalf_of_user_id, business_unit, floor_id, dietary_requirements, allergy_requirements, delivery_setup_requirements, serviceware_requirements, special_instructions, purchase_order_number, site_id, building_id, accepted_quote_id, quoted_total, updated_at`;
 
@@ -176,6 +177,7 @@ function shapeRequest(row, order, vendor) {
     costCentre: row.cost_centre || '',
     approvalStatus: row.approval_status,
     orderStatus: order?.status || null,
+    canCancel: CORPORATE_CANCELLABLE_STATUSES.includes(order?.status),
     total: money(order?.total),
     currency: order?.currency || 'ZAR',
     requiredDeliveryAt: row.required_delivery_at,
