@@ -113,7 +113,9 @@ logged and never fail the business action.
   finance review pending requests, including sequence `2` quote re-approval.
 - **Vendor → Catering** (`/vendor/catering`) — manager-only quote, dispatch, and
   delivery workspace. It is not shown to vendor staff.
-- **Admin → Reports → Corporate** — live data from `/corporate/report`; the old
-  corporate mock object is no longer used.
+- **Admin → Reports → Corporate** and **Finance → Corporate report** (`/finance/report`) — live data
+  from `/corporate/report`; the old corporate mock object is no longer used.
+  Finance can access only the corporate report; the remaining admin reports stay
+  behind the admin route guard.
 
 Cost centres remain free text. Tax and invoicing rules are deferred.

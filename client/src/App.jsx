@@ -34,6 +34,8 @@ import ProfilePreferencesPage from './features/profile/pages/ProfilePreferencesP
 import ProfileSecurityPage from './features/profile/pages/ProfileSecurityPage.jsx';
 import CorporateCateringPage from './features/corporate/CorporateCateringPage.jsx';
 import CorporateApprovalsPage from './features/corporate/CorporateApprovalsPage.jsx';
+import FinanceCorporateReportPage from './features/corporate/FinanceCorporateReportPage.jsx';
+import FinanceWorkspaceLayout from './features/corporate/FinanceWorkspaceLayout.jsx';
 import AdminLayout from './features/admin/AdminLayout.jsx';
 import AdminDashboardPage from './features/admin/AdminDashboardPage.jsx';
 import AdminVendorList from './features/admin/AdminVendorList.jsx';
@@ -162,7 +164,10 @@ export default function App() {
           <Route path="/vendor/catering" element={<Navigate to="/vendor?view=catering" replace />} />
           <Route path="/vendor/reports" element={<Navigate to="/vendor?view=reports" replace />} />
           <Route element={<ApprovalRoute />}>
-            <Route path="/finance" element={<CorporateApprovalsPage />} />
+            <Route path="/finance" element={<FinanceWorkspaceLayout />}>
+              <Route index element={<CorporateApprovalsPage />} />
+              <Route path="report" element={<FinanceCorporateReportPage />} />
+            </Route>
           </Route>
         </Route>
       </Route>

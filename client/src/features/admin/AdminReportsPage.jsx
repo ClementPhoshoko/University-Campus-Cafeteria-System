@@ -612,7 +612,7 @@ function PeakReport() {
 
 /* ── CORPORATE ── */
 
-function CorporateReport() {
+export function CorporateReport({ approvalPath = '/admin/corporate-approvals' } = {}) {
   const navigate = useNavigate();
   const { session } = useAuth();
   const token = session?.access_token;
@@ -736,7 +736,7 @@ function CorporateReport() {
                       <button
                         type="button"
                         className="admin-link-cta"
-                        onClick={() => navigate(`/admin/corporate-approvals?orderId=${encodeURIComponent(event.id)}`)}
+                        onClick={() => navigate(`${approvalPath}?orderId=${encodeURIComponent(event.id)}`)}
                       >
                         View <IconArrowUpRight size={13} stroke={2} />
                       </button>

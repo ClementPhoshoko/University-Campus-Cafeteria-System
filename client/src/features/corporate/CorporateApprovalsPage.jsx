@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { Fragment, useCallback, useEffect, useState } from 'react';
 import { useLocation, useSearchParams } from 'react-router-dom';
 import {
   IconAlertTriangle,
@@ -83,6 +83,7 @@ export default function CorporateApprovalsPage() {
   const confirm = useConfirm();
   const location = useLocation();
   const isAdminWorkspace = location.pathname === '/admin/corporate-approvals';
+  const PageWrapper = isAdminWorkspace ? PageContainer : Fragment;
   const [searchParams] = useSearchParams();
   const requestedOrderId = searchParams.get('orderId') || '';
   const token = session?.access_token;
@@ -192,18 +193,14 @@ export default function CorporateApprovalsPage() {
   };
 
   return (
-    <PageContainer>
+    <PageWrapper>
       <PageHeader
         eyebrow={isAdminWorkspace ? 'Administration · Corporate workflow' : 'Finance · Corporate approvals'}
         title="Catering approvals"
         subtitle={isAdminWorkspace
           ? 'Review and authorize corporate catering requests. Admin tools remain available in the administration workspace.'
           : 'Review cost-centre charges and quote re-approvals. Decisions are recorded in the audit log.'}
-        actions={(
-          <PrimaryButton type="button" onClick={refresh}>
-            Refresh
-          </PrimaryButton>
-        )}
+        actions={<PrimaryButton type="button" onClick={refresh}>Refresh</PrimaryButton>}
       />
 
       {error && <p className="corporate-alert corporate-alert--error" role="alert">{error}</p>}
@@ -395,6 +392,6 @@ export default function CorporateApprovalsPage() {
           </section>
         </div>
       )}
-    </PageContainer>
+    </PageWrapper>
   );
 }

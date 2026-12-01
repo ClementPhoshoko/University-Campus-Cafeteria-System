@@ -117,11 +117,15 @@ Corporate catering now runs end to end behind migrations `031`, `034`–`040`. A
 
 ### 6. Finance account and approval readiness
 
-The `finance` role and `/finance` approval surface are implemented, but the configured Supabase project currently has no users assigned the `finance` role. Admin mock finance accounts are demonstration data only. Admin → Users & Roles can assign roles to an existing profile; it does not create or invite identity accounts. Finance onboarding must use the organization's approved identity process.
+The `finance` role and `/finance` approval surface are implemented, and a finance user has been provisioned and confirmed able to sign in. Admin mock finance accounts remain demonstration data only. Admin → Users & Roles can assign roles to an existing profile; it does not create or invite identity accounts. The corporate report is available in Admin → Reports and through the finance-authorized `/finance/report` surface; other admin reports remain admin-only.
 
 - [x] Provision the finance staff account through the approved identity flow and grant it the `finance` role through Admin → Users & Roles.
 - [x] Confirm the finance user can sign in and load the finance approval workspace.
-- [ ] Verify that the finance user can decide approvals, including sequence `2`, and access the corporate report.
+- [x] Add a finance workspace sidebar for approvals and the corporate report, matching the vendor workspace navigation pattern.
+- [ ] Confirm the finance user can navigate between both pages and return to approval details from upcoming report events.
+- [ ] Verify that the finance user can decide approvals, including sequence `2`.
+- [x] Expose the corporate report through an admin-or-finance authorized UI while keeping other admin reports admin-only.
+- [ ] Verify with the finance account that the report loads active cost centres, corporate totals, vendor totals, and upcoming events.
 - [x] Confirm route-level separation: finance approvals use the approval guard and app navigation; user, vendor, and configuration pages remain inside the admin guard and workspace.
 - [ ] Verify the route separation with the provisioned finance account and confirm admin-only user, vendor, and configuration controls are inaccessible.
 - [ ] Confirm whether finance approvers should see every cost centre or only assigned cost centres/business units. If access must be scoped, define the ownership data and enforce it in the API and database RPCs before production use.
