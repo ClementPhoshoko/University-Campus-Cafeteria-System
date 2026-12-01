@@ -40,6 +40,7 @@ import {
   ComposedChart,
 } from 'recharts';
 import Skeleton from '../../components/ui/Skeleton.jsx';
+import SkeletonTable from '../../components/ui/SkeletonTable.jsx';
 import { useAuth } from '../../hooks/useAuth.js';
 import { getCorporateReport } from '../../services/corporateApi.js';
 import {
@@ -129,6 +130,64 @@ function ReportKpiSkeleton() {
         <Skeleton className="admin-kpi__skeleton-label" />
         <Skeleton className="admin-kpi__skeleton-value" />
         <Skeleton className="admin-kpi__skeleton-sub" />
+      </div>
+    </div>
+  );
+}
+
+function CorporateReportSkeleton() {
+  return (
+    <div className="admin-report-stack corporate-report-skeleton" role="status" aria-label="Loading corporate report" aria-busy="true">
+      <section className="admin-kpis" aria-hidden="true">
+        {[0, 1, 2, 3].map((key) => <ReportKpiSkeleton key={key} />)}
+      </section>
+
+      <div className="admin-order-grid" aria-hidden="true">
+        <div className="admin-order-grid__main">
+          <section className="admin-card">
+            <SectionHeader eyebrow="Cost centre" title="Top business units" />
+            <div className="corporate-report-skeleton__table">
+              <SkeletonTable rows={4} columns={5} />
+            </div>
+          </section>
+
+          <section className="admin-card">
+            <SectionHeader eyebrow="Pipeline" title="Upcoming corporate events" />
+            <ul className="admin-cp-rows">
+              {[0, 1, 2].map((key) => (
+                <li className="admin-cp-row" key={key}>
+                  <span className="admin-cp-row__icon"><Skeleton className="corporate-report-skeleton__event-icon" /></span>
+                  <div className="admin-cp-row__body">
+                    <div className="admin-cp-row__head">
+                      <Skeleton className="corporate-report-skeleton__event-name" />
+                      <Skeleton className="corporate-report-skeleton__cost-centre" />
+                    </div>
+                    <Skeleton className="corporate-report-skeleton__event-meta" />
+                  </div>
+                  <Skeleton className="corporate-report-skeleton__view" />
+                </li>
+              ))}
+            </ul>
+          </section>
+        </div>
+
+        <div className="admin-order-grid__side">
+          <section className="admin-card">
+            <SectionHeader eyebrow="Vendors" title="Revenue by vendor" />
+            <ul className="admin-report-list">
+              {[0, 1, 2, 3].map((key) => (
+                <li className="admin-report-row" key={key}>
+                  <Skeleton className="corporate-report-skeleton__vendor-name" />
+                  <Skeleton className="corporate-report-skeleton__vendor-bar" />
+                  <span className="corporate-report-skeleton__vendor-total">
+                    <Skeleton className="corporate-report-skeleton__revenue" />
+                    <Skeleton className="corporate-report-skeleton__orders" />
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        </div>
       </div>
     </div>
   );
@@ -674,14 +733,7 @@ export function CorporateReport({ approvalPath = '/admin/corporate-approvals' } 
   }, [token]);
 
   if (loading) {
-    return (
-      <div className="admin-report-stack">
-        <section className="admin-kpis">
-          {[0, 1, 2, 3].map((key) => <ReportKpiSkeleton key={key} />)}
-        </section>
-        <section className="admin-card"><Skeleton /><Skeleton /><Skeleton /></section>
-      </div>
-    );
+    return <CorporateReportSkeleton />;
   }
 
   if (error) {

@@ -122,7 +122,8 @@ The `finance` role and `/finance` approval surface are implemented, and a financ
 - [x] Provision the finance staff account through the approved identity flow and grant it the `finance` role through Admin → Users & Roles.
 - [x] Confirm the finance user can sign in and load the finance approval workspace.
 - [x] Add a finance workspace sidebar for approvals and the corporate report, matching the vendor workspace navigation pattern.
-- [ ] Confirm the finance user can navigate between both pages and return to approval details from upcoming report events.
+- [x] Wire the finance sidebar between approvals and the corporate report, and route upcoming report events back to finance approval details.
+- [x] Confirm the finance account can navigate between approvals and the corporate report and return to approval details from report events.
 - [ ] Verify that the finance user can decide approvals, including sequence `2`.
 - [x] Expose the corporate report through an admin-or-finance authorized UI while keeping other admin reports admin-only.
 - [ ] Verify with the finance account that the report loads active cost centres, corporate totals, vendor totals, and upcoming events.
