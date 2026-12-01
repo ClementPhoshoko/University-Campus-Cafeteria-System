@@ -119,8 +119,9 @@ Corporate catering now runs end to end behind migrations `031`, `034`–`040`. A
 
 The `finance` role and `/finance` approval surface are implemented, but the configured Supabase project currently has no users assigned the `finance` role. Admin mock finance accounts are demonstration data only. Admin → Users & Roles can assign roles to an existing profile; it does not create or invite identity accounts. Finance onboarding must use the organization's approved identity process.
 
-- [ ] Provision or identify the real finance staff account through the approved identity flow, then grant it the `finance` role through Admin → Users & Roles.
-- [ ] Verify that the finance user can review and decide corporate approvals, including sequence `2`, and access the corporate report.
+- [x] Provision the finance staff account through the approved identity flow and grant it the `finance` role through Admin → Users & Roles.
+- [x] Confirm the finance user can sign in and load the finance approval workspace.
+- [ ] Verify that the finance user can decide approvals, including sequence `2`, and access the corporate report.
 - [x] Confirm route-level separation: finance approvals use the approval guard and app navigation; user, vendor, and configuration pages remain inside the admin guard and workspace.
 - [ ] Verify the route separation with the provisioned finance account and confirm admin-only user, vendor, and configuration controls are inaccessible.
 - [ ] Confirm whether finance approvers should see every cost centre or only assigned cost centres/business units. If access must be scoped, define the ownership data and enforce it in the API and database RPCs before production use.
