@@ -15,8 +15,9 @@ import { useAuth } from '../../hooks/useAuth.js';
 import { listVendorMenu, getVendor, addToCart } from '../../services/employeeApi.js';
 import { refreshImageOnce } from '../../services/imageRefresh.js';
 import { useImageRefreshSignal } from '../../hooks/useImageRefreshSignal.js';
-import { CACHE_TTL } from '../../services/cache.js';
+import { CACHE_TTL, getCache } from '../../services/cache.js';
 import { useFetch } from '../../hooks/useFetch.js';
+import { useDebounce } from '../../hooks/useDebounce.js';
 import VendorLocationPicker, { VendorLocationPickerSkeleton } from './VendorLocationPicker.jsx';
 import { resolveVendorLocationId } from './vendorLocationSelection.js';
 import '../../components/cards/CardSkeletonShimmer.css';
@@ -71,15 +72,15 @@ function CategoryTabs({ activeCategory, onChange, counts, categoryNames }) {
     <nav className="browse_cafeteria-categories" aria-label="Menu categories">
       {categoryNames.map((category) => (
         <button
-          key={category}
+          key={category.id}
           type="button"
-          className={`browse_cafeteria-category${activeCategory === category ? ' browse_cafeteria-category--active' : ''}`}
-          onClick={() => onChange(category)}
-          aria-current={activeCategory === category ? 'page' : undefined}
+          className={`browse_cafeteria-category${activeCategory === category.id ? ' browse_cafeteria-category--active' : ''}`}
+          onClick={() => onChange(category.id)}
+          aria-current={activeCategory === category.id ? 'page' : undefined}
         >
-          {category}
-          {counts[category.toLowerCase()] !== undefined && (
-            <span className="browse_cafeteria-category__count">{counts[category.toLowerCase()]}</span>
+          {category.name}
+          {counts[category.name.toLowerCase()] !== undefined && (
+            <span className="browse_cafeteria-category__count">{counts[category.name.toLowerCase()]}</span>
           )}
         </button>
       ))}
@@ -87,7 +88,7 @@ function CategoryTabs({ activeCategory, onChange, counts, categoryNames }) {
   );
 }
 
-function SearchRow() {
+function SearchRow({ search, onChange }) {
   return (
     <div className="browse_cafeteria-search-row">
       <div className="search-field">
@@ -95,7 +96,7 @@ function SearchRow() {
           <circle cx="11" cy="11" r="8" />
           <path d="m21 21-4.35-4.35" />
         </svg>
-        <input type="search" placeholder="Search menu..." aria-label="Search menu items" />
+        <input type="search" placeholder="Search menu..." aria-label="Search menu items" value={search} onChange={(event) => onChange(event.target.value)} />
       </div>
     </div>
   );
@@ -243,6 +244,9 @@ export default function BrowseCafeteriaPage() {
   const imageRefreshSignal = useImageRefreshSignal();
 
   const [activeCategory, setActiveCategory] = useState('All');
+  const [menuSearch, setMenuSearch] = useState('');
+  const debouncedMenuSearch = useDebounce(menuSearch.trim(), 300);
+  const [menuPage, setMenuPage] = useState(1);
   const [addedItems, setAddedItems] = useState([]);
   const [selectedRating, setSelectedRating] = useState(null);
   const [showAddReview, setShowAddReview] = useState(false);
@@ -274,25 +278,42 @@ export default function BrowseCafeteriaPage() {
     else next.delete('locationId');
     setSearchParams(next, { replace: true });
   }, [vendor, requestedLocationId, selectedLocationId, searchParams, setSearchParams]);
+  const selectedCategoryId = activeCategory === 'All' ? '' : activeCategory;
+  const menuRequestKey = JSON.stringify({ search: debouncedMenuSearch, categoryId: selectedCategoryId, page: menuPage });
+  const targetMenuRequestKey = JSON.stringify({ search: menuSearch.trim(), categoryId: selectedCategoryId, page: menuPage });
+  const menuCacheKey = `employee:menu:${cafeteriaId}:${selectedLocationId}:${menuRequestKey}`;
   const loadMenu = useCallback(async ({ signal }) => {
-    const menuRes = await listVendorMenu(cafeteriaId, { token, signal, cache: 'no-cache', locationId: selectedLocationId });
-    return { vendorId: cafeteriaId, locationId: selectedLocationId, categories: menuRes?.categories || [] };
-  }, [cafeteriaId, token, selectedLocationId]);
+    const menuRes = await listVendorMenu(cafeteriaId, {
+      token, signal, cache: 'no-cache', locationId: selectedLocationId,
+      search: debouncedMenuSearch, categoryId: selectedCategoryId || undefined,
+      page: menuPage, limit: 8,
+    });
+    return {
+      requestKey: menuRequestKey,
+      vendorId: cafeteriaId,
+      locationId: selectedLocationId,
+      categories: menuRes?.categories || [],
+      pagination: menuRes?.pagination || { page: menuPage, limit: 8, total: 0, totalPages: 1 },
+    };
+  }, [cafeteriaId, debouncedMenuSearch, menuPage, menuRequestKey, selectedCategoryId, selectedLocationId, token]);
   const menuFeed = useFetch(loadMenu, {
-    cacheKey: cafeteriaId && selectedLocationId ? `employee:menu:${cafeteriaId}:${selectedLocationId}` : null,
+    cacheKey: cafeteriaId && selectedLocationId ? menuCacheKey : null,
     enabled: Boolean(token && cafeteriaId && selectedLocationId),
     staleTime: CACHE_TTL.employeeMenu,
   });
-  const menuCatalog = token && cafeteriaId && selectedLocationId && menuFeed.data?.vendorId === cafeteriaId
-    && menuFeed.data?.locationId === selectedLocationId
+  const cachedMenu = getCache(`employee:menu:${cafeteriaId}:${selectedLocationId}:${targetMenuRequestKey}`)?.data;
+  const menuCatalog = token && menuFeed.data?.requestKey === targetMenuRequestKey
     ? menuFeed.data
-    : null;
-  const categories = menuCatalog?.categories || EMPTY_CATEGORIES;
+    : cachedMenu?.requestKey === targetMenuRequestKey ? cachedMenu : null;
+  const menuMetadata = menuCatalog || (menuFeed.data?.vendorId === cafeteriaId && menuFeed.data?.locationId === selectedLocationId
+    ? menuFeed.data
+    : null);
+  const categories = menuMetadata?.categories || EMPTY_CATEGORIES;
   const vendorLoading = Boolean(token && cafeteriaId) && vendorFeed.isLoading && !vendor;
   const vendorError = vendorFeed.error && !vendor
     ? vendorFeed.error?.message || 'Unable to load cafeteria details.'
     : null;
-  const menuError = selectedLocationId && menuFeed.error && !menuCatalog
+  const menuError = selectedLocationId && menuFeed.isError && !menuCatalog
     ? menuFeed.error?.message || 'Failed to load menu'
     : null;
   const menuLoading = Boolean(token && cafeteriaId && selectedLocationId) && !menuCatalog && !menuError;
@@ -305,10 +326,12 @@ export default function BrowseCafeteriaPage() {
 
   useEffect(() => {
     setActiveCategory('All');
-  }, [cafeteriaId]);
+    setMenuSearch('');
+    setMenuPage(1);
+  }, [cafeteriaId, selectedLocationId]);
 
   useEffect(() => {
-    if (activeCategory !== 'All' && menuCatalog && !categories.some((category) => category.name === activeCategory)) {
+    if (activeCategory !== 'All' && menuCatalog && !categories.some((category) => category.id === activeCategory)) {
       setActiveCategory('All');
     }
   }, [activeCategory, categories, menuCatalog]);
@@ -318,20 +341,13 @@ export default function BrowseCafeteriaPage() {
   }, [categories]);
 
   const categoryNames = useMemo(() => {
-    return ['All', ...categories.map((c) => c.name)];
+    return [{ id: 'All', name: 'All' }, ...categories.map((category) => ({ id: category.id, name: category.name }))];
   }, [categories]);
 
-  const categoryCounts = useMemo(() => {
-    const counts = { all: allItems.length };
-    categories.forEach((cat) => { counts[cat.name.toLowerCase()] = (cat.items || []).length; });
-    return counts;
-  }, [categories, allItems]);
+  const activeCategoryName = categoryNames.find((category) => category.id === activeCategory)?.name || 'All';
 
-  const visibleItems = useMemo(() => {
-    if (activeCategory === 'All') return allItems;
-    const cat = categories.find((c) => c.name === activeCategory);
-    return cat?.items || [];
-  }, [activeCategory, categories, allItems]);
+  const categoryCounts = {};
+  const visibleItems = allItems;
 
   const filteredReviews = useMemo(() => [], [selectedRating]);
 
@@ -505,12 +521,12 @@ export default function BrowseCafeteriaPage() {
         ) : null)}
 
         {!isReviewsView && (
-          menuLoading
+          menuLoading && !menuMetadata
             ? <MenuControlsSkeleton />
             : (
               <div className="browse_cafeteria-controls">
-                <CategoryTabs activeCategory={activeCategory} onChange={setActiveCategory} counts={categoryCounts} categoryNames={categoryNames} />
-                <SearchRow />
+                <CategoryTabs activeCategory={activeCategory} onChange={(category) => { setActiveCategory(category); setMenuPage(1); }} counts={categoryCounts} categoryNames={categoryNames} />
+                <SearchRow search={menuSearch} onChange={(value) => { setMenuSearch(value); setMenuPage(1); }} />
               </div>
             )
         )}
@@ -534,13 +550,13 @@ export default function BrowseCafeteriaPage() {
             onSubmitReview={handleReviewSubmit}
           />
         ) : (
-          <section className="browse_cafeteria-menu" aria-live="polite" aria-label={`${activeCategory} menu`}>
+          <section className="browse_cafeteria-menu" aria-live="polite" aria-label={`${activeCategoryName} menu`}>
             <div className="browse_cafeteria-menu-heading">
               <div>
                 <span className="browse_cafeteria-eyebrow">Today&apos;s menu</span>
-                <h2>{activeCategory}</h2>
+                <h2>{activeCategoryName}</h2>
               </div>
-              <span className="browse_cafeteria-item-count">{visibleItems.length} items</span>
+              <span className="browse_cafeteria-item-count">{menuCatalog?.pagination?.total ?? visibleItems.length} items</span>
             </div>
             {catalogRefreshError && (
               <div className="browse_cafeteria-empty" role="status">
@@ -587,9 +603,19 @@ export default function BrowseCafeteriaPage() {
             ) : (
               <div className="browse_cafeteria-empty">
                 <img src={emptyStateAvatar} alt="" className="browse_cafeteria-empty__avatar" />
-                <h2>No meals available right now</h2>
-                <p>Try another menu category.</p>
+                <h2>{menuSearch.trim() ? 'No menu items match your search' : 'No meals available right now'}</h2>
+                <p>{menuSearch.trim() ? 'Try another search term.' : 'Try another menu category.'}</p>
               </div>
+            )}
+            {!menuLoading && !menuError && menuCatalog?.pagination && (
+              <Pagination
+                currentPage={menuPage}
+                totalPages={menuCatalog.pagination.totalPages || 1}
+                totalItems={menuCatalog.pagination.total || 0}
+                itemsPerPage={8}
+                label="menu items"
+                onPageChange={setMenuPage}
+              />
             )}
           </section>
         )}

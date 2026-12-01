@@ -18,8 +18,8 @@ export function refreshAssetImage({ url, size, token, signal } = {}) {
 
 // ─── Vendor Browsing ────────────────────────────────────────────────
 
-export function listVendors({ page, limit, site_id, search, token, signal, cache } = {}) {
-  return apiRequest('/vendors', { query: { page, limit, site_id, search }, token, signal, cache });
+export function listVendors({ page, limit, site_id, search, filter, category, token, signal, cache } = {}) {
+  return apiRequest('/vendors', { query: { page, limit, site_id, search, filter, category }, token, signal, cache });
 }
 
 export function getVendor(vendorId, { token, signal, cache } = {}) {
@@ -40,8 +40,8 @@ export function listVendorCategoryCatalog({ token, signal, cache } = {}) {
 
 // ─── Menu ───────────────────────────────────────────────────────────
 
-export function listVendorMenu(vendorId, { token, signal, cache, locationId } = {}) {
-  return apiRequest(`/vendors/${vendorId}/menu`, { query: { location_id: locationId }, token, signal, cache });
+export function listVendorMenu(vendorId, { token, signal, cache, locationId, page, limit, search, category, categoryId } = {}) {
+  return apiRequest(`/vendors/${vendorId}/menu`, { query: { location_id: locationId, page, limit, search, category, category_id: categoryId }, token, signal, cache });
 }
 
 export function getMenuItem(vendorId, itemId, { token, signal, cache, locationId } = {}) {

@@ -6,6 +6,7 @@ import { rankFeaturedMenuItems, rankPopularMenuItems } from '../utils/popularMen
 import { isUuid } from '../validators/vendorValidators.js';
 import { requireActiveVendorLocation } from '../utils/vendorLocation.js';
 import { getVendorLocationInventory } from '../services/vendorLocationInventory.js';
+import { parsePagination, buildPagination } from '../utils/pagination.js';
 
 const db = () => supabaseAdmin;
 
@@ -219,21 +220,42 @@ export async function listVendorMenu(req, res) {
 
     const locationId = req.query.location_id;
     await requireActiveVendorLocation(db(), vendorId, locationId);
-    const { data: menuItems, error: itemsError } = await db()
+    const search = String(req.query.search || '').trim();
+    const categoryId = String(req.query.category_id || '').trim();
+    const categoryName = String(req.query.category || '').trim();
+    const paged = Boolean(search || categoryId || categoryName || req.query.page || req.query.limit);
+    if (categoryId && !isUuid(categoryId)) return sendError(res, 400, 'INVALID_UUID', 'Invalid category_id');
+    const { pageNum, limitNum, from, to } = parsePagination(req.query, { defaultLimit: 6, maxLimit: 50 });
+    let itemsQuery = db()
       .from('menu_items')
-      .select('id, vendor_id, category_id, name, description, image_url, base_price, currency, prep_minutes, status, created_at, menu_categories(name)')
+      .select(`id, vendor_id, category_id, name, description, image_url, base_price, currency, prep_minutes, status, created_at, menu_categories${categoryName ? '!inner' : ''}(id, name)`, paged ? { count: 'exact' } : {})
       .eq('vendor_id', vendorId)
       .eq('is_active', true)
       .in('status', ['available', 'limited'])
-      .order('name');
+      .order('name', { ascending: true });
+    if (search) itemsQuery = itemsQuery.or(`name.ilike.%${search}%,description.ilike.%${search}%`);
+    if (categoryId) itemsQuery = itemsQuery.eq('category_id', categoryId);
+    if (categoryName) itemsQuery = itemsQuery.eq('menu_categories.name', categoryName);
+    if (paged) itemsQuery = itemsQuery.range(from, to);
+    const { data: menuItems, error: itemsError, count } = await itemsQuery;
     if (itemsError) throw itemsError;
+    const totalItems = Number.isFinite(count) ? Math.max(count, (menuItems || []).length) : (menuItems || []).length;
+
+    const { data: categories, error: catError } = await db()
+      .from('menu_categories')
+      .select('id, name, sort_order')
+      .eq('vendor_id', vendorId)
+      .eq('is_active', true)
+      .order('sort_order');
+    if (catError) throw catError;
 
     if (!menuItems.length) {
       return respond(req, res, {
         success: true,
         vendor: { id: vendor.id, name: vendor.name },
         vendor_location_id: locationId,
-        categories: [],
+        categories: (categories || []).map((category) => ({ ...category, items: [] })),
+        ...(paged ? { pagination: buildPagination(totalItems, pageNum, limitNum) } : {}),
       }, { cacheControl: CACHE.publicOperational });
     }
 
@@ -250,14 +272,6 @@ export async function listVendorMenu(req, res) {
       if (!dietaryByItem[itemId]) dietaryByItem[itemId] = [];
       dietaryByItem[itemId].push(link.dietary_tags?.name);
     });
-
-    const { data: categories, error: catError } = await db()
-      .from('menu_categories')
-      .select('id, name, sort_order')
-      .eq('vendor_id', vendorId)
-      .eq('is_active', true)
-      .order('sort_order');
-    if (catError) throw catError;
 
     const locationInventory = await getVendorLocationInventory(db(), locationId, itemIds);
 
@@ -287,7 +301,6 @@ export async function listVendorMenu(req, res) {
     }
 
     const allCategories = Object.values(categoryMap)
-      .filter((c) => c.items.length > 0)
       .sort((a, b) => a.sort_order - b.sort_order);
 
     if (uncategorized.items.length) allCategories.push(uncategorized);
@@ -297,6 +310,7 @@ export async function listVendorMenu(req, res) {
       vendor: { id: vendor.id, name: vendor.name },
       vendor_location_id: locationId,
       categories: allCategories,
+      ...(paged ? { pagination: buildPagination(totalItems, pageNum, limitNum) } : {}),
     }, { cacheControl: CACHE.publicOperational });
   } catch (err) {
     return handleControllerError(res, err);

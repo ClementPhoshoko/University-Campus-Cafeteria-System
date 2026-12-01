@@ -27,9 +27,12 @@ import SmartImage from '../../components/ui/SmartImage.jsx';
 import CorporateWorkspaceLayout from './CorporateWorkspaceLayout.jsx';
 import '../../components/cards/CardSkeletonShimmer.css';
 import { useAuth } from '../../hooks/useAuth.js';
+import { useDebounce } from '../../hooks/useDebounce.js';
 import { useImageRefreshSignal } from '../../hooks/useImageRefreshSignal.js';
 import { useRoles } from '../../hooks/useRoles.js';
 import { listVendorMenu, listVendors } from '../../services/employeeApi.js';
+import { CACHE_TTL, getCache } from '../../services/cache.js';
+import { useFetch } from '../../hooks/useFetch.js';
 import { refreshImageOnce } from '../../services/imageRefresh.js';
 import {
   acceptCorporateQuote,
@@ -208,10 +211,10 @@ export default function CorporateCateringPage() {
   const [vendors, setVendors] = useState([]);
   const [vendorId, setVendorId] = useState('');
   const [locationId, setLocationId] = useState('');
-  const [menuItems, setMenuItems] = useState([]);
   const [menuSearch, setMenuSearch] = useState('');
   const [menuPage, setMenuPage] = useState(1);
-  const [selectedMenuIds, setSelectedMenuIds] = useState([]);
+  const debouncedMenuSearch = useDebounce(menuSearch.trim(), 300);
+  const [selectedMenuItems, setSelectedMenuItems] = useState({});
   const [quantities, setQuantities] = useState({});
   const [requests, setRequests] = useState([]);
   const [pagination, setPagination] = useState({ page: 1, limit: PAGE_SIZE, total: 0, totalPages: 1 });
@@ -226,7 +229,6 @@ export default function CorporateCateringPage() {
   const [busy, setBusy] = useState(false);
   const [workflowBusy, setWorkflowBusy] = useState(false);
   const [loadingVendors, setLoadingVendors] = useState(true);
-  const [loadingMenu, setLoadingMenu] = useState(false);
   const [loadingRequests, setLoadingRequests] = useState(true);
   const [error, setError] = useState('');
 
@@ -237,6 +239,33 @@ export default function CorporateCateringPage() {
   const selectedVendor = vendors.find((vendor) => vendor.id === vendorId) || null;
   const locations = selectedVendor?.locations || [];
   const selectedLocation = locations.find((location) => location.id === locationId) || null;
+  const menuRequestKey = JSON.stringify({ vendorId, locationId, search: debouncedMenuSearch, page: menuPage });
+  const targetMenuRequestKey = JSON.stringify({ vendorId, locationId, search: menuSearch.trim(), page: menuPage });
+  const menuCacheKey = `employee:corporate-menu:${menuRequestKey}`;
+  const loadCateringMenu = useCallback(async ({ signal }) => {
+    const response = await listVendorMenu(vendorId, {
+      token, locationId, signal, search: debouncedMenuSearch, page: menuPage, limit: MENU_PAGE_SIZE,
+    });
+    return {
+      requestKey: menuRequestKey,
+      items: (response?.categories || []).flatMap((category) => category.items || []),
+      pagination: response?.pagination || { page: menuPage, limit: MENU_PAGE_SIZE, total: 0, totalPages: 1 },
+    };
+  }, [debouncedMenuSearch, locationId, menuPage, menuRequestKey, token, vendorId]);
+  const menuFeed = useFetch(loadCateringMenu, {
+    cacheKey: token && activeView === VIEW_NEW && vendorId && locationId ? menuCacheKey : null,
+    enabled: Boolean(token && activeView === VIEW_NEW && vendorId && locationId),
+    staleTime: CACHE_TTL.employeeMenu,
+  });
+  const cachedMenu = getCache(`employee:corporate-menu:${targetMenuRequestKey}`)?.data;
+  const menuResult = menuFeed.data?.requestKey === targetMenuRequestKey
+    ? menuFeed.data
+    : cachedMenu?.requestKey === targetMenuRequestKey ? cachedMenu : null;
+  const menuItems = menuResult?.items || [];
+  const loadingMenu = Boolean(token && activeView === VIEW_NEW && vendorId && locationId) && !menuResult;
+  const menuLoadError = menuFeed.isError && !menuResult
+    ? menuFeed.error?.message || 'Could not load the selected menu.'
+    : '';
 
   const vendorOptions = useMemo(() => vendors.map((vendor) => ({
     id: vendor.id,
@@ -252,14 +281,8 @@ export default function CorporateCateringPage() {
   })), [locations]);
   const selectedVendorOption = vendorOptions.find((option) => option.id === vendorId) || null;
   const selectedLocationOption = locationOptions.find((option) => option.id === locationId) || null;
+  const selectedMenuIds = useMemo(() => Object.keys(selectedMenuItems), [selectedMenuItems]);
   const selectedMenuIdSet = useMemo(() => new Set(selectedMenuIds), [selectedMenuIds]);
-  const filteredMenuItems = useMemo(() => {
-    const query = menuSearch.trim().toLocaleLowerCase();
-    if (!query) return menuItems;
-    return menuItems.filter((item) => `${item.name || ''} ${item.description || ''}`.toLocaleLowerCase().includes(query));
-  }, [menuItems, menuSearch]);
-  const menuTotalPages = Math.max(1, Math.ceil(filteredMenuItems.length / MENU_PAGE_SIZE));
-  const visibleMenuItems = filteredMenuItems.slice((menuPage - 1) * MENU_PAGE_SIZE, menuPage * MENU_PAGE_SIZE);
 
   useEffect(() => {
     if (!token || activeView !== VIEW_NEW) {
@@ -302,30 +325,11 @@ export default function CorporateCateringPage() {
   }, [token, activeView, page, refreshKey]);
 
   useEffect(() => {
-    if (!token || activeView !== VIEW_NEW || !vendorId || !locationId) {
-      setMenuItems([]);
-      setSelectedMenuIds([]);
-      setQuantities({});
-      setLoadingMenu(false);
-      return undefined;
-    }
-    const controller = new AbortController();
-    setLoadingMenu(true);
-    setMenuItems([]);
     setMenuSearch('');
     setMenuPage(1);
-    setSelectedMenuIds([]);
+    setSelectedMenuItems({});
     setQuantities({});
-    listVendorMenu(vendorId, { token, locationId, signal: controller.signal })
-      .then((response) => {
-        setMenuItems((response?.categories || []).flatMap((category) => category.items || []));
-      })
-      .catch((err) => {
-        if (err.name !== 'AbortError') setError(err.message || 'Could not load the selected menu.');
-      })
-      .finally(() => setLoadingMenu(false));
-    return () => controller.abort();
-  }, [token, activeView, vendorId, locationId]);
+  }, [vendorId, locationId]);
 
   useEffect(() => {
     if (!token || activeView !== VIEW_REQUESTS || !detailId) {
@@ -341,11 +345,9 @@ export default function CorporateCateringPage() {
     return () => controller.abort();
   }, [token, activeView, detailId, refreshKey]);
 
-  const estimate = useMemo(() => menuItems
-    .filter((item) => selectedMenuIdSet.has(item.id))
-    .reduce((total, item) =>
-      total + Number(item.base_price || 0) * Number(quantities[item.id] || 0), 0),
-  [menuItems, quantities, selectedMenuIdSet]);
+  const estimate = useMemo(() => selectedMenuIds.reduce((total, id) => (
+    total + Number(selectedMenuItems[id]?.base_price || 0) * Number(quantities[id] || 0)
+  ), 0), [quantities, selectedMenuIds, selectedMenuItems]);
   const selectedItemCount = selectedMenuIds.reduce((sum, id) => sum + Number(quantities[id] || 0), 0);
 
   const updateForm = useCallback((field) => (event) => {
@@ -353,10 +355,21 @@ export default function CorporateCateringPage() {
   }, []);
 
   const toggleMenuItem = (item) => {
-    setSelectedMenuIds((current) => current.includes(item.id)
-      ? current.filter((id) => id !== item.id)
-      : [...current, item.id]);
-    setQuantities((current) => ({ ...current, [item.id]: current[item.id] || 1 }));
+    const wasSelected = selectedMenuIdSet.has(item.id);
+    setSelectedMenuItems((current) => {
+      if (wasSelected) {
+        const next = { ...current };
+        delete next[item.id];
+        return next;
+      }
+      return { ...current, [item.id]: item };
+    });
+    setQuantities((current) => {
+      if (!wasSelected) return { ...current, [item.id]: current[item.id] || 1 };
+      const next = { ...current };
+      delete next[item.id];
+      return next;
+    });
   };
 
   const updateQuantity = (itemId, value, max) => {
@@ -372,11 +385,14 @@ export default function CorporateCateringPage() {
         console.error(`Unable to refresh corporate menu image for item ${itemId}: no new image URL was returned.`);
         return;
       }
-      setMenuItems((current) => current.map((item) => (
-        item.id === itemId && item.image_url === failedImage
-          ? { ...item, image_url: image }
-          : item
-      )));
+      menuFeed.mutate((current) => current?.requestKey === targetMenuRequestKey ? ({
+        ...current,
+        items: current.items.map((item) => (
+          item.id === itemId && item.image_url === failedImage
+            ? { ...item, image_url: image }
+            : item
+        )),
+      }) : current);
     } catch (refreshError) {
       if (refreshError?.name === 'AbortError' || refreshError?.code === 'ABORT_ERR') return;
       console.error(`Unable to refresh corporate menu image for item ${itemId}:`, refreshError);
@@ -398,9 +414,9 @@ export default function CorporateCateringPage() {
     event.preventDefault();
     setError('');
     setConfirmation(null);
-    const selectedItems = menuItems
-      .filter((item) => selectedMenuIdSet.has(item.id) && Number(quantities[item.id] || 0) > 0)
-      .map((item) => ({ menuItemId: item.id, quantity: Number(quantities[item.id]) }));
+    const selectedItems = selectedMenuIds
+      .filter((id) => Number(quantities[id] || 0) > 0)
+      .map((id) => ({ menuItemId: id, quantity: Number(quantities[id]) }));
     if (!vendorId || !locationId || !selectedItems.length) {
       setError('Choose a vendor, location, and at least one menu item.');
       return;
@@ -428,7 +444,7 @@ export default function CorporateCateringPage() {
         special_instructions: form.special_instructions,
       }, { token });
       setConfirmation(response);
-      setSelectedMenuIds([]);
+      setSelectedMenuItems({});
       setQuantities({});
       setPage(1);
       setActiveView(VIEW_REQUESTS);
@@ -637,14 +653,12 @@ export default function CorporateCateringPage() {
           </div>
 
           <div className="corporate-subheading"><IconBuilding size={17} /><span>Menu</span></div>
-          {loadingVendors || loadingMenu ? (
+          {loadingVendors ? (
             <div className="corporate-menu-picker" aria-busy="true" aria-label="Loading menu items">
               {Array.from({ length: 3 }, (_, index) => <MenuCardSkeleton key={index} />)}
             </div>
           ) : !selectedLocation ? (
             <p className="corporate-empty">Choose an active vendor location to load its menu.</p>
-          ) : !menuItems.length ? (
-            <p className="corporate-empty">This location has no currently available menu items.</p>
           ) : (
             <>
               <div className="corporate-menu-picker-tools">
@@ -659,67 +673,79 @@ export default function CorporateCateringPage() {
                     aria-label="Search menu items"
                   />
                 </label>
-                <span className="corporate-menu-picker-count">{filteredMenuItems.length} {filteredMenuItems.length === 1 ? 'item' : 'items'}</span>
+                <span className="corporate-menu-picker-count">
+                  {menuResult ? `${menuResult.pagination.total} ${menuResult.pagination.total === 1 ? 'item' : 'items'}` : loadingMenu ? 'Loading...' : ''}
+                </span>
               </div>
-              {visibleMenuItems.length ? <div className="corporate-menu-picker">
-              {visibleMenuItems.map((item) => {
-                const selected = selectedMenuIdSet.has(item.id);
-                const unavailable = menuItemUnavailable(item);
-                const limit = menuQuantityLimit(item);
-                return (
-                  <article className={`corporate-menu-card${selected ? ' is-selected' : ''}${unavailable ? ' is-unavailable' : ''}`} key={item.id}>
-                    <div className="corporate-menu-card__media">
-                      <SmartImage src={item.image_url} alt={item.name} className="corporate-menu-card__image" loading="lazy" onError={() => refreshMenuItemImage(item.id, item.image_url)} />
-                      {selected && (
-                        <span className="corporate-menu-card__check"><IconCheck size={14} stroke={2.4} /></span>
-                      )}
-                    </div>
-                    <div className="corporate-menu-card__body">
-                      <div className="corporate-menu-card__heading">
-                        <strong title={item.name}>{item.name}</strong>
-                        <span>{money.format(Number(item.base_price || 0))}</span>
-                      </div>
-                      {item.description && <p className="corporate-menu-card__description">{item.description}</p>}
-                      <div className="corporate-menu-card__actions">
-                        <button
-                          type="button"
-                          className="corporate-menu-card__select"
-                          aria-pressed={selected}
-                          aria-label={`${selected ? 'Remove' : 'Select'} ${item.name}`}
-                          disabled={(unavailable && !selected) || busy}
-                          onClick={() => toggleMenuItem(item)}
-                        >
-                          {selected ? <IconCheck size={15} /> : <IconPlus size={15} />}
-                          {unavailable ? 'Unavailable' : selected ? 'Selected' : 'Select'}
-                        </button>
-                        {selected && (
-                          <label className="corporate-menu-card__quantity">
-                            <span>Qty</span>
-                            <input
-                              className="admin-input"
-                              type="number"
-                              min="1"
-                              max={limit}
-                              aria-label={`Quantity for ${item.name}`}
-                              value={quantities[item.id] ?? 1}
-                              onChange={(event) => updateQuantity(item.id, event.target.value, limit)}
-                            />
-                          </label>
-                        )}
-                      </div>
-                    </div>
-                  </article>
-                );
-              })}
-              </div> : <p className="corporate-empty">No menu items match your search. Try another term.</p>}
-              <Pagination
-                currentPage={menuPage}
-                totalPages={menuTotalPages}
-                totalItems={filteredMenuItems.length}
-                itemsPerPage={MENU_PAGE_SIZE}
-                label="menu items"
-                onPageChange={setMenuPage}
-              />
+              {menuLoadError ? (
+                <p className="corporate-empty" role="alert">{menuLoadError}</p>
+              ) : loadingMenu ? (
+                <div className="corporate-menu-picker" aria-busy="true" aria-label="Loading menu items">
+                  {Array.from({ length: MENU_PAGE_SIZE }, (_, index) => <MenuCardSkeleton key={index} />)}
+                </div>
+              ) : !menuResult?.pagination?.total && !menuItems.length ? (
+                <p className="corporate-empty">{menuSearch.trim() ? 'No menu items match your search. Try another term.' : 'This location has no currently available menu items.'}</p>
+              ) : menuItems.length ? (
+                <div className="corporate-menu-picker">
+                  {menuItems.map((item) => {
+                    const selected = selectedMenuIdSet.has(item.id);
+                    const unavailable = menuItemUnavailable(item);
+                    const limit = menuQuantityLimit(item);
+                    return (
+                      <article className={`corporate-menu-card${selected ? ' is-selected' : ''}${unavailable ? ' is-unavailable' : ''}`} key={item.id}>
+                        <div className="corporate-menu-card__media">
+                          <SmartImage src={item.image_url} alt={item.name} className="corporate-menu-card__image" loading="lazy" onError={() => refreshMenuItemImage(item.id, item.image_url)} />
+                          {selected && <span className="corporate-menu-card__check"><IconCheck size={14} stroke={2.4} /></span>}
+                        </div>
+                        <div className="corporate-menu-card__body">
+                          <div className="corporate-menu-card__heading">
+                            <strong title={item.name}>{item.name}</strong>
+                            <span>{money.format(Number(item.base_price || 0))}</span>
+                          </div>
+                          {item.description && <p className="corporate-menu-card__description">{item.description}</p>}
+                          <div className="corporate-menu-card__actions">
+                            <button
+                              type="button"
+                              className="corporate-menu-card__select"
+                              aria-pressed={selected}
+                              aria-label={`${selected ? 'Remove' : 'Select'} ${item.name}`}
+                              disabled={(unavailable && !selected) || busy}
+                              onClick={() => toggleMenuItem(item)}
+                            >
+                              {selected ? <IconCheck size={15} /> : <IconPlus size={15} />}
+                              {unavailable ? 'Unavailable' : selected ? 'Selected' : 'Select'}
+                            </button>
+                            {selected && (
+                              <label className="corporate-menu-card__quantity">
+                                <span>Qty</span>
+                                <input
+                                  className="admin-input"
+                                  type="number"
+                                  min="1"
+                                  max={limit}
+                                  aria-label={`Quantity for ${item.name}`}
+                                  value={quantities[item.id] ?? 1}
+                                  onChange={(event) => updateQuantity(item.id, event.target.value, limit)}
+                                />
+                              </label>
+                            )}
+                          </div>
+                        </div>
+                      </article>
+                    );
+                  })}
+                </div>
+              ) : null}
+              {!loadingMenu && menuResult?.pagination?.total > 0 && (
+                <Pagination
+                  currentPage={menuPage}
+                  totalPages={menuResult.pagination.totalPages || 1}
+                  totalItems={menuResult.pagination.total || 0}
+                  itemsPerPage={MENU_PAGE_SIZE}
+                  label="menu items"
+                  onPageChange={setMenuPage}
+                />
+              )}
             </>
           )}
 

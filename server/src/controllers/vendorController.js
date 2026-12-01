@@ -1006,10 +1006,15 @@ export async function listPublicVendors(req, res) {
   try {
     const { pageNum, limitNum, from, to } = parsePagination(req.query);
     const search = String(req.query.search || '').trim();
+    const filter = String(req.query.filter || 'all');
+    const category = String(req.query.category || '').trim();
+    if (!['all', 'open', 'top-rated'].includes(filter)) {
+      return sendError(res, 400, 'VALIDATION_ERROR', 'filter must be all, open, or top-rated');
+    }
 
     let query = db()
       .from('vendors')
-      .select(`${VENDOR_PUBLIC_FIELDS}, vendor_locations!inner(id)`, { count: 'exact' })
+      .select(`${VENDOR_PUBLIC_FIELDS}, vendor_locations!inner(id, service_status)`, { count: 'exact' })
       .eq('status', 'approved')
       .eq('vendor_locations.is_active', true);
 
@@ -1018,7 +1023,13 @@ export async function listPublicVendors(req, res) {
       query = query.eq('vendor_locations.site_id', req.query.site_id);
     }
     if (search) query = query.or(`name.ilike.%${search}%,slug.ilike.%${search}%,description.ilike.%${search}%`);
-    query = query.order('name', { ascending: true }).range(from, to);
+    if (filter === 'open') query = query.eq('vendor_locations.service_status', 'open');
+    if (filter === 'top-rated') query = query.gt('average_rating', 0);
+    if (category) query = query.contains('categories', [category]);
+    query = query.order(filter === 'top-rated' ? 'average_rating' : 'name', {
+      ascending: filter !== 'top-rated',
+      nullsFirst: false,
+    }).range(from, to);
 
     const { data, error, count } = await query;
     if (error) throw error;
@@ -1042,7 +1053,9 @@ export async function listPublicVendors(req, res) {
 
     const items = await Promise.all(vendors.map(async (vendor) => {
       const locations = (locationsByVendor.get(vendor.id) || []).map(transformLocation);
-      const location = locations[0] || null;
+      const location = (filter === 'open' ? locations.find((item) => item.service_status === 'open') : null)
+        || locations[0]
+        || null;
       return {
         ...(await pickPublicVendor(vendor)),
         service_status: location?.service_status || 'closed',
