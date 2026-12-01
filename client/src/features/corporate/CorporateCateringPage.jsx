@@ -772,6 +772,8 @@ export default function CorporateCateringPage() {
             </div>
           </div>
 
+          <div className={`corporate-request-workspace${detailId ? ' has-detail' : ''}`}>
+          <div className="corporate-request-pane">
           {loadingRequests ? (
             <div className="corporate-request-skeletons" aria-hidden="true">
               {[0, 1, 2].map((index) => <RequestSkeleton key={index} />)}
@@ -793,8 +795,12 @@ export default function CorporateCateringPage() {
                       {formatStatus(request.approvalStatus)}
                     </span>
                   </span>
-                  <span>{request.reference} · {request.vendorName}</span>
-                  <span>{formatDateTime(request.requiredDeliveryAt)} · {request.attendees} attendees</span>
+                  <span className="corporate-request__meta">
+                    <span className="corporate-request__meta-item"><span>Reference</span><strong>{request.reference}</strong></span>
+                    <span className="corporate-request__meta-item"><span>Vendor</span><strong>{request.vendorName}</strong></span>
+                    <span className="corporate-request__meta-item"><span>Delivery</span><strong>{formatDateTime(request.requiredDeliveryAt)}</strong></span>
+                    <span className="corporate-request__meta-item"><span>Guests</span><strong>{request.attendees}</strong></span>
+                  </span>
                   <span className="corporate-request__foot">
                     <strong>{money.format(Number(request.total || 0))}</strong>
                     <IconChevronRight size={16} />
@@ -811,6 +817,7 @@ export default function CorporateCateringPage() {
             label="requests"
             onPageChange={setPage}
           />
+          </div>
 
           {detail ? (
             <div className="corporate-detail">
@@ -953,6 +960,7 @@ export default function CorporateCateringPage() {
           ) : (
             <p className="corporate-empty">Select a request to view its approval and delivery progress.</p>
           )}
+          </div>
           </section>
         )}
       </CorporateWorkspaceLayout>
