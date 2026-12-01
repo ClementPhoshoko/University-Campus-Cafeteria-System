@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useLocation, useSearchParams } from 'react-router-dom';
 import {
   IconAlertTriangle,
   IconCheck,
@@ -81,6 +81,8 @@ function ApprovalDetailSkeleton() {
 export default function CorporateApprovalsPage() {
   const { session } = useAuth();
   const confirm = useConfirm();
+  const location = useLocation();
+  const isAdminWorkspace = location.pathname === '/admin/corporate-approvals';
   const [searchParams] = useSearchParams();
   const requestedOrderId = searchParams.get('orderId') || '';
   const token = session?.access_token;
@@ -192,9 +194,11 @@ export default function CorporateApprovalsPage() {
   return (
     <PageContainer>
       <PageHeader
-        eyebrow="Approval operations"
+        eyebrow={isAdminWorkspace ? 'Administration · Corporate workflow' : 'Finance · Corporate approvals'}
         title="Catering approvals"
-        subtitle="Review cost-centre catering requests. Approval confirms the charge and releases the request to the vendor workflow."
+        subtitle={isAdminWorkspace
+          ? 'Review and authorize corporate catering requests. Admin tools remain available in the administration workspace.'
+          : 'Review cost-centre charges and quote re-approvals. Decisions are recorded in the audit log.'}
         actions={(
           <PrimaryButton type="button" onClick={refresh}>
             Refresh
