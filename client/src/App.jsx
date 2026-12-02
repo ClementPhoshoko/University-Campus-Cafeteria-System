@@ -162,6 +162,7 @@ export default function App() {
             <Route path="favourites" element={<ProfileFavouritesPage />} />
             <Route path="preferences" element={<ProfilePreferencesPage />} />
             <Route path="security" element={<ProfileSecurityPage />} />
+            <Route path="support" element={<MySupportCasesPage embedded />} />
             <Route path="*" element={<Navigate to="/profile/overview" replace />} />
           </Route>
           <Route path="/corporate" element={<CorporateCateringPage />} />

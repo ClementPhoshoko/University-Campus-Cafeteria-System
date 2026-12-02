@@ -10448,5 +10448,44 @@ select.admin-input {
 .admin-live-case-customer { display: flex; align-items: center; gap: 10px; margin-bottom: 16px; padding: 12px; border-radius: 11px; background: #f5f7f5; color: #397958; }
 .admin-live-case-customer div { display: grid; gap: 3px; }.admin-live-case-customer strong { color: #29362f; font-size: .85rem; }.admin-live-case-customer span { color: #78827c; font-size: .74rem; }
 .admin-live-case-controls form { display: grid; gap: 13px; }.admin-live-case-controls label { display: grid; gap: 6px; color: #49564e; font-size: .8rem; font-weight: 650; }.admin-live-case-controls .admin-action { justify-self: end; }
+.admin-live-cases .admin-orders__filters > .admin-dropdown { min-width: 170px; flex: 0 1 205px; }
+.admin-live-case-controls .admin-dropdown__label,
+.admin-live-case-field { color: var(--color-text-secondary); font-size: .78rem; font-weight: 600; }
+.admin-live-case-field { display: grid; gap: 6px; }
+.admin-live-case-field textarea.admin-input { min-height: 104px; padding: 11px 12px; line-height: 1.5; resize: vertical; }
+.admin-live-case-controls form > .admin-action { min-height: 38px; padding-inline: 16px; border-radius: 9px; }
+.admin-live-case-thread, .admin-live-case-controls { border: 1px solid #e7ece8; border-radius: 16px; box-shadow: 0 8px 24px rgb(25 39 52 / 4%); }
+.admin-live-case-hero { border: 0; box-shadow: inset 0 0 0 1px #e8eee9; }
+.admin-live-case-events article { border: 0; border-radius: 12px; }
 @media (max-width: 850px) { .admin-live-case-detail-grid { grid-template-columns: minmax(0,1fr); } }
 @media (max-width: 600px) { .admin-live-case-hero { flex-direction: column; padding: 18px; }.admin-live-case-skeleton > div { grid-template-columns: 1fr 1fr; } }
+
+/* Support case surfaces follow semantic tokens so both themes stay legible. */
+.admin-live-case-kpi { border-color: var(--color-border-subtle); background: var(--color-surface-default); }
+.admin-live-case-kpi svg { color: var(--color-status-success); }
+.admin-live-case-kpi span, .admin-live-case-meta { color: var(--color-text-secondary); }
+.admin-live-case-kpi strong, .admin-live-case-subject { color: var(--color-text-primary); }
+.admin-live-priority { background: color-mix(in srgb, var(--color-text-secondary) 12%, var(--color-surface-default)); color: var(--color-text-secondary); }
+.admin-live-priority--high { background: color-mix(in srgb, var(--color-status-warning) 15%, var(--color-surface-default)); color: color-mix(in srgb, var(--color-status-warning) 70%, var(--color-text-primary)); }
+.admin-live-priority--urgent { background: color-mix(in srgb, var(--color-status-error) 15%, var(--color-surface-default)); color: color-mix(in srgb, var(--color-status-error) 70%, var(--color-text-primary)); }
+.admin-live-priority--low { background: color-mix(in srgb, var(--color-status-success) 14%, var(--color-surface-default)); color: color-mix(in srgb, var(--color-status-success) 72%, var(--color-text-primary)); }
+.admin-live-case-empty, .admin-live-case-message { color: var(--color-text-secondary); }
+.admin-live-case-empty strong { color: var(--color-text-primary); }
+.admin-live-case-message { border: 1px solid color-mix(in srgb, var(--color-status-error) 25%, var(--color-border-subtle)); background: color-mix(in srgb, var(--color-status-error) 12%, var(--color-surface-default)); color: color-mix(in srgb, var(--color-status-error) 70%, var(--color-text-primary)); }
+.admin-live-case-notice { border: 1px solid color-mix(in srgb, var(--color-status-success) 22%, var(--color-border-subtle)); background: color-mix(in srgb, var(--color-status-success) 12%, var(--color-surface-default)); color: color-mix(in srgb, var(--color-status-success) 72%, var(--color-text-primary)); }
+.admin-live-case-skeleton i, .admin-live-case-detail-skeleton i { background: linear-gradient(90deg, var(--color-surface-subtle), var(--color-surface-raised), var(--color-surface-subtle)); }
+.admin-live-case-hero { background: linear-gradient(135deg, color-mix(in srgb, var(--color-action-primary) 9%, var(--color-surface-default)), var(--color-surface-default)); box-shadow: inset 0 0 0 1px var(--color-border-subtle); }
+.admin-live-case-hero > div > span, .admin-live-case-hero p, .admin-live-case-hero > div > div { color: var(--color-text-secondary); }
+.admin-live-case-hero h1 { color: var(--color-text-primary); }
+.admin-live-case-events article { background: color-mix(in srgb, var(--color-status-success) 9%, var(--color-surface-default)); }
+.admin-live-case-events article.is-internal { background: color-mix(in srgb, var(--color-status-warning) 12%, var(--color-surface-default)); }
+.admin-live-case-events small, .admin-live-case-customer span { color: var(--color-text-secondary); }
+.admin-live-case-events p, .admin-live-case-customer strong { color: var(--color-text-primary); }
+.admin-live-case-customer { background: var(--color-surface-subtle); color: var(--color-status-success); }
+.admin-live-case-thread, .admin-live-case-controls { border-color: var(--color-border-subtle); }
+.admin-live-case-controls label { color: var(--color-text-secondary); }
+.admin-live-case-table .admin-status--success { color: color-mix(in srgb, var(--color-status-success) 74%, var(--color-text-primary)); }
+.admin-live-case-table .admin-status--warning { color: color-mix(in srgb, var(--color-status-warning) 74%, var(--color-text-primary)); }
+.admin-live-case-table .admin-status--error { color: color-mix(in srgb, var(--color-status-error) 74%, var(--color-text-primary)); }
+@keyframes admin-case-shimmer { to { background-position: -200% 0; } }
+.admin-live-case-skeleton i, .admin-live-case-detail-skeleton i { animation-name: admin-case-shimmer; }

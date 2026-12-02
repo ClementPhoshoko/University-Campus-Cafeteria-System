@@ -385,7 +385,7 @@ export default function OrderDetailPage() {
                   label="Category"
                   ariaLabel="Support case category"
                   placeholder="Choose an issue type"
-                  options={caseCategories.map((category) => ({ id: category.id, name: category.name }))}
+                  options={caseCategories.map((category) => ({ id: category.id, name: category.name, available: true }))}
                   value={caseCategories.find((category) => category.id === caseCategoryId) || null}
                   onChange={(option) => setCaseCategoryId(option.id)}
                   showAvailabilityStatus={false}

@@ -34,6 +34,13 @@ export const PROFILE_SECTIONS = [
     subtitle: 'Password & session management',
     icon: 'lock',
   },
+  {
+    id: 'support',
+    route: '/profile/support',
+    title: 'Support',
+    subtitle: 'Active and recent cases',
+    icon: 'message',
+  },
 ];
 
 export const PROFILE_INDEX_ROUTE = '/profile/overview';

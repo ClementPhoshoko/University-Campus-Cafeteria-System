@@ -5,6 +5,7 @@ import {
   IconHeart,
   IconSettings,
   IconLock,
+  IconMessage,
 } from '@tabler/icons-react';
 import MainSidebar from '../../../components/layout/MainSidebar.jsx';
 import { PROFILE_SECTIONS, activeProfileSection } from '../profileNavigation.js';
@@ -15,6 +16,7 @@ const ICONS = {
   heart: IconHeart,
   settings: IconSettings,
   lock: IconLock,
+  message: IconMessage,
 };
 
 export default function ProfileSidebar() {

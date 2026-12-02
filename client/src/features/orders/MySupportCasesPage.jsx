@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { IconMessage, IconRefresh, IconSend, IconTicket } from '@tabler/icons-react';
 import PageContainer from '../../components/layout/PageContainer.jsx';
@@ -9,17 +9,25 @@ import './orders.css';
 const statusLabel = (status = '') => status.replaceAll('_', ' ').replace(/^./, (letter) => letter.toUpperCase());
 const dateLabel = (value) => value ? new Intl.DateTimeFormat('en-ZA', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value)) : '';
 
-export default function MySupportCasesPage() {
+export default function MySupportCasesPage({ embedded = false }) {
   const { session } = useAuth();
   const token = session?.access_token;
   const [cases, setCases] = useState([]);
   const [selectedId, setSelectedId] = useState('');
   const [detail, setDetail] = useState(null);
   const [reply, setReply] = useState('');
+  const [caseView, setCaseView] = useState('active');
   const [loading, setLoading] = useState(true);
   const [detailLoading, setDetailLoading] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const activeCases = useMemo(() => cases.filter((item) => ['open', 'assigned', 'in_review'].includes(item.status)), [cases]);
+  const recentCases = useMemo(() => cases.filter((item) => ['resolved', 'closed', 'rejected'].includes(item.status)), [cases]);
+  const visibleCases = caseView === 'active' ? activeCases : recentCases;
+  useEffect(() => {
+    if (visibleCases.length && !visibleCases.some((item) => item.id === selectedId)) setSelectedId(visibleCases[0].id);
+    else if (!visibleCases.length && selectedId) setSelectedId('');
+  }, [visibleCases, selectedId]);
   const loadCases = useCallback(async () => {
     if (!token) return;
     setLoading(true); setError('');
@@ -41,13 +49,13 @@ export default function MySupportCasesPage() {
     catch (sendError) { setError(sendError.message || 'Could not send your reply.'); }
     finally { setBusy(false); }
   };
-  return <PageContainer className="my-support-page">
-    <header className="my-support-page__header"><div><Link to="/orders" className="orders-help-link">‹ Back to orders</Link><h1>My support cases</h1><p>Follow up on questions you have sent to the support team.</p></div><button className="orders-retry" type="button" onClick={loadCases} disabled={loading}><IconRefresh size={15} /> Refresh</button></header>
+  const page = <div className={`my-support-page${embedded ? ' my-support-page--embedded' : ''}`}>
+    <header className="my-support-page__header"><div>{!embedded && <Link to="/orders" className="orders-help-link">‹ Back to orders</Link>}<h1>My support cases</h1><p>Follow up on questions you have sent to the support team.</p></div><button className="orders-retry" type="button" onClick={loadCases} disabled={loading}><IconRefresh size={15} /> Refresh</button></header>
     {error && <p className="orders-action-error" role="alert">{error}</p>}
     <div className="my-support-page__grid">
       <section className="my-support-page__list" aria-label="Your support cases" aria-busy={loading}>
-        <h2>Cases <span>{cases.length}</span></h2>
-        {loading ? <div className="my-support-skeleton" role="status" aria-label="Loading support cases">{[1, 2, 3].map((item) => <div key={item}><i /><i /><i /></div>)}</div> : cases.length ? cases.map((item) => <button type="button" key={item.id} className={`my-support-case${selectedId === item.id ? ' is-active' : ''}`} onClick={() => setSelectedId(item.id)}><strong>{item.subject}</strong><span>{item.complaint_categories?.name || 'General support'} · {dateLabel(item.created_at)}</span><em>{statusLabel(item.status)}</em></button>) : <div className="my-support-empty"><IconTicket size={23} /><strong>No support cases yet</strong><span>Contact support from an order if you need help.</span><Link to="/orders">View orders</Link></div>}
+        <div className="my-support-page__list-head"><h2>Cases</h2><div className="my-support-page__tabs" role="tablist" aria-label="Support case view"><button type="button" role="tab" aria-selected={caseView === 'active'} className={caseView === 'active' ? 'is-active' : ''} onClick={() => setCaseView('active')}>Active <span>{activeCases.length}</span></button><button type="button" role="tab" aria-selected={caseView === 'recent'} className={caseView === 'recent' ? 'is-active' : ''} onClick={() => setCaseView('recent')}>Recent <span>{recentCases.length}</span></button></div></div>
+        {loading ? <div className="my-support-skeleton" role="status" aria-label="Loading support cases">{[1, 2, 3].map((item) => <div key={item}><i /><i /><i /></div>)}</div> : visibleCases.length ? visibleCases.map((item) => <button type="button" key={item.id} className={`my-support-case${selectedId === item.id ? ' is-active' : ''}`} onClick={() => setSelectedId(item.id)}><strong>{item.subject}</strong><span>{item.complaint_categories?.name || 'General support'} · {dateLabel(item.updated_at || item.created_at)}</span><em>{statusLabel(item.status)}</em></button>) : cases.length ? <div className="my-support-empty"><IconTicket size={23} /><strong>No {caseView} cases</strong><span>{caseView === 'active' ? 'Open a case from an order if you need help.' : 'Resolved and closed cases will appear here.'}</span>{caseView === 'active' && <Link to="/orders">View orders</Link>}</div> : <div className="my-support-empty"><IconTicket size={23} /><strong>No support cases yet</strong><span>Contact support from an order if you need help.</span><Link to="/orders">View orders</Link></div>}
       </section>
       <section className="my-support-page__detail" aria-busy={detailLoading}>
         {detailLoading ? <div className="my-support-detail-skeleton" role="status" aria-label="Loading case details"><i /><i /><i /><i /></div> : detail ? <>
@@ -57,5 +65,6 @@ export default function MySupportCasesPage() {
         </> : <div className="my-support-empty my-support-empty--detail"><IconMessage size={25} /><strong>Select a case</strong><span>Choose a case to view its conversation.</span></div>}
       </section>
     </div>
-  </PageContainer>;
+  </div>;
+  return embedded ? page : <PageContainer className="my-support-page-container">{page}</PageContainer>;
 }
