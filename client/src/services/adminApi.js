@@ -489,6 +489,26 @@ export function listUsers(token, params, options) {
   return adminRequest('/admin/users', { token, query: params, ...options });
 }
 
+export function listAdminComplaints(token, params, options) {
+  return adminRequest('/admin/complaints', { token, query: params, ...options });
+}
+
+export function getAdminComplaint(token, complaintId, options) {
+  return adminRequest(`/admin/complaints/${complaintId}`, { token, ...options });
+}
+
+export function updateAdminComplaint(token, complaintId, payload, options) {
+  return adminRequest(`/admin/complaints/${complaintId}`, { method: 'PATCH', token, body: payload, ...options });
+}
+
+export function assignAdminComplaint(token, complaintId, assignedTo, options) {
+  return adminRequest(`/admin/complaints/${complaintId}/assignment`, { method: 'PATCH', token, body: { assigned_to: assignedTo || null }, ...options });
+}
+
+export function listSupportAgents(token, options) {
+  return adminRequest('/admin/support-agents', { token, ...options });
+}
+
 export function getUserRoles(token, userId, options) {
   return adminRequest(`/admin/users/${userId}/roles`, { token, ...options });
 }

@@ -52,6 +52,8 @@ The admin, finance, support, and auditor route policies are expressed in `client
 
 ### 2. Build support cases and connect complaints
 
+MVP case design: extend `complaints` as the single case record; do not create a second `support_cases` store. Keep one support assignee per case. Use the existing lifecycle (`open` → `assigned` → `in_review` → `resolved` → `closed`), with a customer reply reopening a resolved/closed case to `in_review` when assigned or `open` when unassigned. Keep `rejected` as an admin-only terminal outcome. Store replies, internal notes, assignment changes, and status changes in an append-only `complaint_events` timeline; employees can read public replies only. Use low/normal/high/urgent priority, but do not promise SLA targets until rules are configured. Defer attachments until the upload flow has private storage and per-case authorization.
+
 - [ ] Decide the support case lifecycle, assignment model, priority/SLA rules, internal notes, employee replies, attachments, and closure/reopen behavior.
 - [ ] Implement the support-case schema/migrations and audited API with role-aware list/detail/update operations.
 - [ ] Connect employee complaint/contact entry points to real case creation and status updates.

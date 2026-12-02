@@ -69,9 +69,9 @@ function OrdersAside() {
         </ol>
       </div>
 
-      <Link to="/help" className="orders-help-link">
+      <Link to="/my-support" className="orders-help-link">
         <IconHelpCircle size={18} stroke={1.8} />
-        <span>Need help with an order?</span>
+        <span>View my support cases</span>
       </Link>
     </aside>
   );

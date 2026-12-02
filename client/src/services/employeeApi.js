@@ -148,6 +148,26 @@ export function rateOrder(orderId, { ratings, comments }, { token, signal } = {}
   });
 }
 
+export function listComplaintCategories({ token, signal } = {}) {
+  return apiRequest('/complaint-categories', { token, signal, cache: 'no-cache' });
+}
+
+export function createComplaint(payload, { token, signal } = {}) {
+  return apiRequest('/complaints', { method: 'POST', body: payload, token, signal });
+}
+
+export function listMyComplaints({ page, limit, status, token, signal } = {}) {
+  return apiRequest('/complaints', { query: { page, limit, status }, token, signal, cache: 'no-cache' });
+}
+
+export function getMyComplaint(caseId, { token, signal } = {}) {
+  return apiRequest(`/complaints/${caseId}`, { token, signal, cache: 'no-cache' });
+}
+
+export function replyToMyComplaint(caseId, body, { token, signal } = {}) {
+  return apiRequest(`/complaints/${caseId}/replies`, { method: 'POST', body: { body }, token, signal });
+}
+
 // ─── Favorites ──────────────────────────────────────────────────────
 
 export function getFavoriteState({ token, signal } = {}) {

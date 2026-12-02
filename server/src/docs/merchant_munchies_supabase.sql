@@ -622,12 +622,30 @@ create table if not exists public.complaints (
   category_id uuid references public.complaint_categories(id) on delete set null,
   assigned_to uuid references public.profiles(id) on delete set null,
   status public.complaint_status not null default 'open',
+  priority text not null default 'normal' check (priority in ('low','normal','high','urgent')),
   subject text not null,
   description text not null,
   resolution_notes text,
+  first_response_at timestamptz,
   resolved_at timestamptz,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
+);
+
+create table if not exists public.complaint_events (
+  id uuid primary key default gen_random_uuid(),
+  complaint_id uuid not null references public.complaints(id) on delete cascade,
+  actor_user_id uuid references public.profiles(id) on delete set null,
+  event_type text not null check (event_type in ('case_created','reply','internal_note','assignment','status_change')),
+  visibility text not null check (visibility in ('public','internal')),
+  body text not null default '',
+  old_data jsonb,
+  new_data jsonb,
+  created_at timestamptz not null default now(),
+  check (
+    (event_type in ('internal_note','assignment') and visibility = 'internal')
+    or (event_type in ('case_created','reply','status_change') and visibility = 'public')
+  )
 );
 
 -- -----------------------------------------------------------------------------
@@ -936,6 +954,9 @@ create index if not exists idx_corporate_orders_requester on public.corporate_or
 create index if not exists idx_corporate_approval_order on public.corporate_approval_steps(order_id, sequence_no);
 create index if not exists idx_corporate_quotes_vendor on public.corporate_quotes(vendor_id, status);
 create index if not exists idx_complaints_assigned on public.complaints(assigned_to, status);
+create index if not exists idx_complaints_priority_created on public.complaints(priority, created_at asc);
+create index if not exists idx_complaints_assigned_status_created on public.complaints(assigned_to, status, created_at asc);
+create index if not exists idx_complaint_events_case_created on public.complaint_events(complaint_id, created_at asc, id asc);
 create index if not exists idx_audit_logs_created on public.audit_logs(created_at desc);
 create index if not exists idx_security_events_created on public.security_events(created_at desc);
 create index if not exists idx_wastage_location_date on public.wastage_records(vendor_location_id, business_date);
@@ -1406,7 +1427,7 @@ BEGIN
     'option_groups','options','menu_item_option_groups','menu_item_inventory','collection_slots',
     'carts','cart_items','cart_item_options','orders','order_items','order_item_options','order_status_history',
     'payments','refunds','payment_events','favorite_vendors','favorite_menu_items','device_tokens',
-    'notification_templates','notifications','ratings','complaint_categories','complaints',
+    'notification_templates','notifications','ratings','complaint_categories','complaints','complaint_events',
     'corporate_orders','corporate_attendees','corporate_approval_steps','corporate_quotes','corporate_deliveries',
     'fee_rules','tax_rates','cancellation_rules','platform_settings','feature_flags','announcements',
     'maintenance_windows','vendor_settlements','reconciliation_exceptions','wastage_records','audit_logs','security_events'
@@ -1431,7 +1452,7 @@ revoke all on table
   public.order_item_options, public.order_status_history, public.payments, public.refunds,
   public.payment_events, public.favorite_vendors, public.favorite_menu_items, public.device_tokens,
   public.notification_templates, public.notifications, public.ratings, public.complaint_categories,
-  public.complaints, public.corporate_orders, public.corporate_attendees, public.corporate_approval_steps,
+  public.complaints, public.complaint_events, public.corporate_orders, public.corporate_attendees, public.corporate_approval_steps,
   public.corporate_quotes, public.corporate_deliveries, public.fee_rules, public.tax_rates,
   public.cancellation_rules, public.platform_settings, public.feature_flags, public.announcements,
   public.maintenance_windows, public.vendor_settlements, public.reconciliation_exceptions,
@@ -1451,7 +1472,7 @@ grant select on table
   public.order_item_options, public.order_status_history, public.payments, public.refunds,
   public.favorite_vendors, public.favorite_menu_items, public.device_tokens,
   public.notification_templates, public.notifications, public.ratings, public.complaint_categories,
-  public.complaints, public.corporate_orders, public.corporate_attendees, public.corporate_approval_steps,
+  public.complaints, public.complaint_events, public.corporate_orders, public.corporate_attendees, public.corporate_approval_steps,
   public.corporate_quotes, public.corporate_deliveries, public.fee_rules, public.tax_rates,
   public.cancellation_rules, public.platform_settings, public.feature_flags, public.announcements,
   public.maintenance_windows, public.vendor_settlements, public.reconciliation_exceptions,
@@ -1501,7 +1522,7 @@ grant all privileges on table
   public.order_item_options, public.order_status_history, public.payments, public.refunds,
   public.payment_events, public.favorite_vendors, public.favorite_menu_items, public.device_tokens,
   public.notification_templates, public.notifications, public.ratings, public.complaint_categories,
-  public.complaints, public.corporate_orders, public.corporate_attendees, public.corporate_approval_steps,
+  public.complaints, public.complaint_events, public.corporate_orders, public.corporate_attendees, public.corporate_approval_steps,
   public.corporate_quotes, public.corporate_deliveries, public.fee_rules, public.tax_rates,
   public.cancellation_rules, public.platform_settings, public.feature_flags, public.announcements,
   public.maintenance_windows, public.vendor_settlements, public.reconciliation_exceptions,
@@ -1731,6 +1752,19 @@ for select to authenticated using (
   or (assigned_to = (select auth.uid()) and (select private.is_support()))
   or (select private.is_admin())
   or (vendor_id is not null and (select private.is_vendor_member(vendor_id)))
+);
+
+create policy complaint_events_case_visibility on public.complaint_events
+for select to authenticated using (
+  exists (
+    select 1 from public.complaints c
+    where c.id = complaint_id
+      and (
+        (c.user_id = (select auth.uid()) and visibility = 'public')
+        or (c.assigned_to = (select auth.uid()) and (select private.is_support()))
+        or (select private.is_admin())
+      )
+  )
 );
 
 create policy corporate_orders_authorized on public.corporate_orders

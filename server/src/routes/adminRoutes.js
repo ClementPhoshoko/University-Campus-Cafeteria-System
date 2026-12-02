@@ -13,6 +13,13 @@ import {
   listCatalogueMetadata,
   updateCatalogueMetadata,
 } from '../controllers/adminCatalogueMetadataController.js';
+import {
+  assignAdminComplaint,
+  getAdminComplaint,
+  listAdminComplaints,
+  listSupportAgents,
+  updateAdminComplaint,
+} from '../controllers/complaintController.js';
 
 const adminRouter = Router();
 
@@ -29,5 +36,10 @@ adminRouter.delete('/admin/users/:userId/roles/:role', removeRole);
 adminRouter.get('/admin/catalogue-metadata', listCatalogueMetadata);
 adminRouter.post('/admin/catalogue-metadata', createCatalogueMetadata);
 adminRouter.patch('/admin/catalogue-metadata/:type/:id', updateCatalogueMetadata);
+adminRouter.get('/admin/complaints', listAdminComplaints);
+adminRouter.get('/admin/support-agents', listSupportAgents);
+adminRouter.get('/admin/complaints/:caseId', getAdminComplaint);
+adminRouter.patch('/admin/complaints/:caseId', updateAdminComplaint);
+adminRouter.patch('/admin/complaints/:caseId/assignment', assignAdminComplaint);
 
 export default adminRouter;

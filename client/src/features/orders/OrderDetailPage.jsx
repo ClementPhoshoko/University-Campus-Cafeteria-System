@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { IconChevronLeft, IconMapPin, IconClock, IconCreditCard } from '@tabler/icons-react';
+import { IconChevronLeft, IconMapPin, IconClock, IconCreditCard, IconMessage, IconX } from '@tabler/icons-react';
 import PageContainer from '../../components/layout/PageContainer.jsx';
 import OrderDetailBackground from '../../components/OrderDetailBackground.jsx';
 import Skeleton from '../../components/ui/Skeleton.jsx';
@@ -13,7 +13,7 @@ import MockPaymentPanel from '../cart/MockPaymentPanel.jsx';
 import { useAuth } from '../../hooks/useAuth.js';
 import { useFetch } from '../../hooks/useFetch.js';
 import { CACHE_TTL, invalidateCache } from '../../services/cache.js';
-import { getMyOrder, cancelMyOrder, reorderOrder, rateOrder, processMockPayment } from '../../services/employeeApi.js';
+import { getMyOrder, cancelMyOrder, reorderOrder, rateOrder, processMockPayment, createComplaint, listComplaintCategories } from '../../services/employeeApi.js';
 import './orders.css';
 
 const REFRESHABLE_ORDER_STATUSES = new Set([
@@ -80,6 +80,14 @@ export default function OrderDetailPage() {
   const [actionError, setActionError] = useState('');
   const [paymentError, setPaymentError] = useState('');
   const [paymentBusy, setPaymentBusy] = useState(false);
+  const [caseComposerOpen, setCaseComposerOpen] = useState(false);
+  const [caseCategories, setCaseCategories] = useState([]);
+  const [caseCategoryId, setCaseCategoryId] = useState('');
+  const [caseSubject, setCaseSubject] = useState('');
+  const [caseDescription, setCaseDescription] = useState('');
+  const [caseBusy, setCaseBusy] = useState(false);
+  const [caseError, setCaseError] = useState('');
+  const [createdCase, setCreatedCase] = useState(null);
   const previousStatus = useRef(null);
   const loadOrder = useCallback(({ signal }) => getMyOrder(orderId, { token, signal }), [orderId, token]);
   const transformOrder = useCallback((response) => ({
@@ -100,6 +108,17 @@ export default function OrderDetailPage() {
   const isInitialLoading = hasSession && Boolean(orderId) && !orderResponse
     && ['idle', 'loading', 'refreshing'].includes(orderFeed.state);
   const refreshOrder = useCallback(() => orderFeed.invalidate(), [orderFeed.invalidate]);
+
+  useEffect(() => {
+    if (!caseComposerOpen || !token) return undefined;
+    let active = true;
+    listComplaintCategories({ token }).then((response) => {
+      if (active) setCaseCategories(response.categories || []);
+    }).catch((error) => {
+      if (active) setCaseError(error.message || 'Could not load support categories.');
+    });
+    return () => { active = false; };
+  }, [caseComposerOpen, token]);
 
   useEffect(() => {
     if (!order?.status) return;
@@ -152,6 +171,24 @@ export default function OrderDetailPage() {
     } catch (error) {
       setActionError(error.message || 'Could not submit your rating. Please try again.');
     }
+  };
+
+  const handleCreateCase = async (event) => {
+    event.preventDefault();
+    if (!token || !order?.id || caseBusy) return;
+    setCaseBusy(true); setCaseError('');
+    try {
+      const response = await createComplaint({
+        order_id: order.id,
+        category_id: caseCategoryId || null,
+        subject: caseSubject.trim(),
+        description: caseDescription.trim(),
+      }, { token });
+      setCreatedCase(response.complaint);
+      setCaseSubject(''); setCaseDescription(''); setCaseCategoryId('');
+      setCaseComposerOpen(false);
+    } catch (error) { setCaseError(error.message || 'Could not open a support case. Please try again.'); }
+    finally { setCaseBusy(false); }
   };
 
   const handleMockPayment = async (outcome) => {
@@ -317,6 +354,27 @@ export default function OrderDetailPage() {
                 )}
               </div>
             </div>
+
+            <section className="order-support-card">
+              <div className="order-support-card__intro">
+                <span className="order-support-card__icon"><IconMessage size={18} stroke={1.8} /></span>
+                <div>
+                  <h3>Need help with this order?</h3>
+                  <p>Send the support team a message and track the conversation from your support cases.</p>
+                </div>
+                {!caseComposerOpen && !createdCase && <button type="button" className="orders-retry" onClick={() => { setCaseError(''); setCaseComposerOpen(true); }}>Contact support</button>}
+              </div>
+              {createdCase && <p className="order-support-card__success" role="status">Support case created. <Link to="/my-support">View your case</Link></p>}
+              {caseComposerOpen && <form className="order-support-card__form" onSubmit={handleCreateCase}>
+                <label>Category<select className="admin-input" value={caseCategoryId} onChange={(event) => setCaseCategoryId(event.target.value)}>
+                  <option value="">Choose a category</option>{caseCategories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}
+                </select></label>
+                <label>Subject<input className="admin-input" value={caseSubject} onChange={(event) => setCaseSubject(event.target.value)} maxLength={160} required placeholder="What do you need help with?" /></label>
+                <label>Details<textarea className="admin-input" value={caseDescription} onChange={(event) => setCaseDescription(event.target.value)} rows={4} maxLength={5000} required placeholder="Describe what happened and how we can help." /></label>
+                {caseError && <p className="orders-action-error" role="alert">{caseError}</p>}
+                <div className="order-support-card__actions"><button type="button" className="orders-retry" disabled={caseBusy} onClick={() => setCaseComposerOpen(false)}><IconX size={14} /> Cancel</button><button type="submit" className="orders-retry orders-retry--primary" disabled={caseBusy}>{caseBusy ? 'Sending…' : 'Send to support'}</button></div>
+              </form>}
+            </section>
           </div>
 
           <div className="order-detail__sidebar">
