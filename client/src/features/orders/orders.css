@@ -1297,4 +1297,36 @@
 .my-support-skeleton i:nth-child(2) { width: 68%; }.my-support-skeleton i:nth-child(3) { width: 37%; }
 .my-support-detail-skeleton { padding-top: 22px; }.my-support-detail-skeleton i { height: 15px; }.my-support-detail-skeleton i:nth-child(3) { height: 110px; margin-top: 15px; }.my-support-detail-skeleton i:nth-child(4) { height: 75px; }
 @keyframes my-support-shimmer { to { background-position: -200% 0; } }
-@media (max-width: 760px) { .my-support-page__grid { grid-template-columns: minmax(0,1fr); }.my-support-page__header { align-items: flex-start; flex-direction: column; }.order-support-card__intro { align-items: flex-start; flex-wrap: wrap; }.order-support-card__intro > div { min-width: calc(100% - 58px); }.order-support-card__intro > button { margin-left: 54px; } }
+.order-detail__grid { grid-template-columns: minmax(0, 1fr) minmax(300px, 350px); gap: clamp(18px, 2.5vw, 30px); }
+.order-detail__sidebar { gap: 14px; min-width: 0; }
+.order-detail__sidebar > .order-detail__panel,
+.order-detail__sidebar > .collection-code,
+.order-detail__sidebar-actions,
+.order-detail__sidebar > .order-support-card { border: 1px solid var(--color-border-subtle); border-radius: 16px; background: var(--color-surface-default); box-shadow: 0 8px 24px rgb(25 39 52 / 5%); }
+.order-detail__sidebar > .order-detail__panel { padding: 20px; }
+.order-detail__sidebar > .order-detail__panel .order-detail__panel-title,
+.order-detail__sidebar-actions .order-detail__panel-title { margin-bottom: 12px; color: var(--color-text-secondary); font-size: .72rem; letter-spacing: .08em; }
+.order-detail__sidebar .order-summary__row { padding: 9px 0; font-size: .84rem; }
+.order-detail__sidebar .order-summary__row--total { margin-top: 6px; padding-top: 15px; font-size: 1rem; }
+.order-detail__sidebar > .collection-code { gap: 10px; padding: 18px; border-style: solid; background: linear-gradient(145deg, #f7faf8, #fff); }
+.order-detail__sidebar .collection-code__label { align-self: flex-start; color: var(--color-text-secondary); font-size: .7rem; letter-spacing: .08em; }
+.order-detail__sidebar .collection-code__qr { display: grid; width: 100%; min-height: 132px; place-items: center; border-radius: 12px; background: #fff; }
+.order-detail__sidebar .collection-code__value { font-size: 1.7rem; }
+.order-detail__sidebar .collection-code__hint { max-width: 220px; }
+.order-detail__sidebar-actions { padding: 18px; }
+.order-detail__sidebar-actions .order-actions { display: grid; grid-template-columns: minmax(0,1fr); gap: 9px; }
+.order-detail__sidebar-actions .order-actions__btn { min-width: 0; width: 100%; height: 42px; }
+.order-detail__sidebar > .order-support-card { padding: 17px; box-shadow: 0 8px 24px rgb(25 39 52 / 4%); }
+.order-detail__sidebar .order-support-card__intro { align-items: flex-start; gap: 11px; }
+.order-detail__sidebar .order-support-card__icon { width: 34px; height: 34px; flex-basis: 34px; border-radius: 10px; }
+.order-detail__sidebar .order-support-card__intro > div { min-width: 0; }
+.order-detail__sidebar .order-support-card__intro h3 { font-size: .9rem; }
+.order-detail__sidebar .order-support-card__intro p { font-size: .78rem; }
+.order-detail__sidebar .order-support-card__intro > button { flex: 0 0 100%; margin-left: 45px; }
+.order-detail__sidebar .order-support-card__form { gap: 11px; }
+.order-detail__sidebar .order-support-card__actions { flex-wrap: wrap; }
+.order-detail__sidebar .order-support-card__actions button { min-height: 38px; }
+@media (max-width: 900px) { .order-detail__grid { grid-template-columns: minmax(0,1fr) minmax(270px,320px); gap: 16px; } }
+@media (max-width: 768px) { .order-detail__grid { grid-template-columns: minmax(0,1fr); }.order-detail__sidebar { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); align-items: start; }.order-detail__sidebar > .order-support-card { grid-column: 1 / -1; }.order-detail__sidebar > .collection-code { height: 100%; box-sizing: border-box; } }
+@media (max-width: 520px) { .order-detail__sidebar { grid-template-columns: minmax(0,1fr); }.order-detail__sidebar > .order-support-card { grid-column: auto; } }
+@media (max-width: 760px) { .my-support-page__grid { grid-template-columns: minmax(0,1fr); }.my-support-page__header { align-items: flex-start; flex-direction: column; } }

@@ -4,7 +4,7 @@ import logo from '../../assets/main_logo.webp';
 import './Footer.css';
 
 const quickLinks = [
-  { label: 'Help Centre', to: '/help' },
+  { label: 'Help Centre', to: '/my-support' },
   { label: 'Contact Us', to: '/contact' },
   { label: 'About', to: '/about' },
 ];

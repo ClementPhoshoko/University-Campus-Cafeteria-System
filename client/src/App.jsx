@@ -176,6 +176,7 @@ export default function App() {
               <Route index element={<CorporateApprovalsPage />} />
               <Route path="report" element={<FinanceCorporateReportPage />} />
             </Route>
+          </Route>
           <Route element={<PlatformRoleRoute role="support" />}>
             <Route path="/support" element={<PlatformStaffWorkspaceLayout role="support" />}>
               <Route index element={<SupportWorkspacePage />} />
@@ -185,7 +186,6 @@ export default function App() {
             <Route path="/audit" element={<PlatformStaffWorkspaceLayout role="auditor" />}>
               <Route index element={<AuditorWorkspacePage />} />
             </Route>
-          </Route>
           </Route>
         </Route>
       </Route>

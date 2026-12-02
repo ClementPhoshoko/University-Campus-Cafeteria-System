@@ -18,7 +18,7 @@ This plan covers unfinished admin pages and platform roles after the current ven
 
 - **Admin dashboard:** `AdminDashboardPage.jsx` reads KPI, chart, activity, vendor, cafeteria, approval, and failed-payment data from `adminMockData.js`. Several dashboard actions are display-only. The documented `GET /admin/dashboard` endpoint is not implemented in the server routes.
 - **Standard reports:** the corporate report is live, but sales, vendor-performance, demand, and peak-time reports in `AdminReportsPage.jsx` use static mock data. The documented general `GET /admin/reports` endpoint is not implemented.
-- **Complaints and support cases:** complaint list/detail pages use `adminMockData.js`. There is no support-case API/controller in the server route inventory. The support workspace shell is mounted, but `support_cases` and the assigned case queue are not implemented.
+- **Complaints and support cases:** cases extend the existing `complaints` table with priority, response timestamps and a public/internal `complaint_events` timeline. Employee create/list/detail/reply APIs, the assigned Support queue and admin triage APIs are implemented. Employee order detail and “My support cases”, Support desk, and Admin case list/detail now use live API data. Apply migrations 043 and 044 in order and verify role boundaries against the target database.
 - **Announcements:** list/detail pages use static demo data. A database table is present in the base schema, but there is no admin announcement API/controller connecting the page to stored announcements or delivery outcomes.
 - **Settings/configuration:** `AdminSettingsPage.jsx` reads static settings, fee rules, tax rates, feature flags, and other sections from `adminMockData.js`. There are configuration tables and admin database policies, but no matching admin configuration API/controller. The documented `PATCH /admin/configuration` endpoint is not implemented.
 - **Auditor role:** the isolated `/audit` workspace shell is available, but it has no auditor-specific read-only audit API. The live audit page remains admin-guarded.
@@ -34,7 +34,7 @@ This plan covers unfinished admin pages and platform roles after the current ven
 - **Identity onboarding:** Support and Auditor identities use the dedicated single-use invitation flow; Finance/Admin provisioning remains separately controlled. Vendor roles remain membership-derived.
 - **Vendor staff/manager:** remain membership-derived and vendor-scoped. **Catering requester/employee:** remain in employee routes and corporate requester APIs.
 
-The admin, finance, support, and auditor route policies are expressed in `client/src/components/auth/roleAccessPolicy.js`. Support and auditor have isolated frontend route guards and workspace shells. Migration `043_platform_staff_data_scope.sql` narrows direct Supabase reads to assigned support cases/order context and auditor audit/security events; apply and verify it before relying on those database boundaries. Dedicated case and auditor APIs remain unimplemented. The existing live audit tool remains at `/admin/audit` for admins until read-only auditor API access is implemented.
+The admin, finance, support, and auditor route policies are expressed in `client/src/components/auth/roleAccessPolicy.js`. Support and auditor have isolated frontend route guards and workspace shells. Migration `043_platform_staff_data_scope.sql` narrows direct Supabase reads to assigned support cases/order context and auditor audit/security events; apply and verify it before relying on those database boundaries. Support case APIs are implemented; auditor APIs remain unimplemented. The existing live audit tool remains at `/admin/audit` for admins until read-only auditor API access is implemented.
 
 ## Delivery plan
 
@@ -47,19 +47,20 @@ The admin, finance, support, and auditor route policies are expressed in `client
 - [x] Verify invitation creation and successful acceptance with an existing invited account (confirmed by the user).
 - [ ] Verify new-account registration, wrong-email rejection, expiry, reuse, revocation, direct URL access, and API role access end to end against the target Supabase project.
 - [x] Add dedicated route guards/workspace shells for support and auditor; route accepted invitees to the matching workspace.
-- [ ] Apply migration `043_platform_staff_data_scope.sql` and verify support can read only assigned/authorized case context while auditors can read audit/security events without operational or admin mutation access.
+- [x] Apply migration `043_platform_staff_data_scope.sql` (confirmed by the user).
+- [ ] Verify support can read only assigned/authorized case context while auditors can read audit/security events without operational or admin mutation access.
 - [ ] Verify direct URL access and API authorization for each role, including denied write requests.
 
 ### 2. Build support cases and connect complaints
 
 MVP case design: extend `complaints` as the single case record; do not create a second `support_cases` store. Keep one support assignee per case. Use the existing lifecycle (`open` → `assigned` → `in_review` → `resolved` → `closed`), with a customer reply reopening a resolved/closed case to `in_review` when assigned or `open` when unassigned. Keep `rejected` as an admin-only terminal outcome. Store replies, internal notes, assignment changes, and status changes in an append-only `complaint_events` timeline; employees can read public replies only. Use low/normal/high/urgent priority, but do not promise SLA targets until rules are configured. Defer attachments until the upload flow has private storage and per-case authorization.
 
-- [ ] Decide the support case lifecycle, assignment model, priority/SLA rules, internal notes, employee replies, attachments, and closure/reopen behavior.
-- [ ] Implement the support-case schema/migrations and audited API with role-aware list/detail/update operations.
-- [ ] Connect employee complaint/contact entry points to real case creation and status updates.
-- [ ] Replace mock complaint list/detail data with API-backed loading, skeletons, empty/error states, search, filters, and pagination.
-- [ ] Build the support workspace around the real queue and case detail, with only actions allowed by the case policy.
-- [ ] Keep admin visibility appropriate for oversight and use the same audited case records rather than a second complaint store.
+- [x] Decide the support case lifecycle, assignment model, priority/SLA rules, internal notes, employee replies, attachments, and closure/reopen behavior.
+- [x] Implement the support-case schema/migrations and audited API with role-aware list/detail/update operations.
+- [x] Connect employee complaint/contact entry points to real case creation and status updates.
+- [x] Replace mock complaint list/detail data with API-backed loading, skeletons, empty/error states, search, filters, and pagination.
+- [x] Build the support workspace around the real queue and case detail, with only actions allowed by the case policy.
+- [x] Keep admin visibility appropriate for oversight and use the same audited case records rather than a second complaint store.
 - [ ] Verify employee, support, and admin flows end to end and test cross-user/cross-role access boundaries.
 
 ### 3. Connect announcements

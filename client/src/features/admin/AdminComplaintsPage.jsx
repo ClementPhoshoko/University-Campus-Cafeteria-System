@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { IconAlertTriangle, IconCheck, IconClock, IconRefresh, IconSearch, IconTicket } from '@tabler/icons-react';
 import { useAuth } from '../../hooks/useAuth.js';
+import Pagination from '../../components/ui/Pagination.jsx';
 import { listAdminComplaints } from '../../services/adminApi.js';
 import './admin.css';
 
@@ -17,24 +18,27 @@ export default function AdminComplaintsPage() {
   const [status, setStatus] = useState('');
   const [assignment, setAssignment] = useState('');
   const [search, setSearch] = useState('');
+  const [page, setPage] = useState(1);
+  const [pagination, setPagination] = useState({ page: 1, totalPages: 1, total: 0, limit: 20 });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const loadCases = useCallback(async () => {
     if (!token) return;
     setLoading(true); setError('');
-    try { const response = await listAdminComplaints(token, { page: 1, limit: 100, status: status || undefined, assignment: assignment || undefined, search: search.trim() || undefined }); setCases(response.complaints || []); }
+    try { const response = await listAdminComplaints(token, { page, limit: 20, status: status || undefined, assignment: assignment || undefined, search: search.trim() || undefined }); setCases(response.complaints || []); setPagination(response.pagination || { page, totalPages: 1, total: (response.complaints || []).length, limit: 20 }); }
     catch (loadError) { setError(loadError.message || 'Could not load support cases.'); }
     finally { setLoading(false); }
-  }, [token, status, assignment, search]);
+  }, [token, status, assignment, search, page]);
   useEffect(() => { loadCases(); }, [loadCases]);
   const counts = useMemo(() => ({ open: cases.filter((item) => ['open', 'assigned'].includes(item.status)).length, review: cases.filter((item) => item.status === 'in_review').length, resolved: cases.filter((item) => ['resolved', 'closed'].includes(item.status)).length }), [cases]);
   return <div className="admin-orders admin-live-cases">
     <header className="admin-vendors__header"><div><span className="admin-card__eyebrow">Support &amp; feedback</span><p className="admin-vendors__sub">Review employee support cases, set priority, and route work to the support team.</p></div><button type="button" className="admin-action" onClick={loadCases} disabled={loading}><IconRefresh size={14} /> Refresh</button></header>
     <section className="admin-kpis"><article className="admin-live-case-kpi"><IconAlertTriangle /><span>Open queue</span><strong>{counts.open}</strong></article><article className="admin-live-case-kpi"><IconClock /><span>In review</span><strong>{counts.review}</strong></article><article className="admin-live-case-kpi"><IconCheck /><span>Resolved / closed</span><strong>{counts.resolved}</strong></article></section>
-    <div className="admin-orders__filters"><label className="admin-vendors__search admin-orders__search"><IconSearch size={16}/><input type="search" placeholder="Search subject" value={search} onChange={(event) => setSearch(event.target.value)} /></label><select className="admin-orders__vendor-select" value={status} onChange={(event) => setStatus(event.target.value)}><option value="">All statuses</option>{CASE_STATES.map((value) => <option key={value} value={value}>{label(value)}</option>)}</select><select className="admin-orders__vendor-select" value={assignment} onChange={(event) => setAssignment(event.target.value)}><option value="">Any assignment</option><option value="unassigned">Unassigned</option></select></div>
+    <div className="admin-orders__filters"><label className="admin-vendors__search admin-orders__search"><IconSearch size={16}/><input type="search" placeholder="Search subject" value={search} onChange={(event) => { setSearch(event.target.value); setPage(1); }} /></label><select className="admin-orders__vendor-select" value={status} onChange={(event) => { setStatus(event.target.value); setPage(1); }}><option value="">All statuses</option>{CASE_STATES.map((value) => <option key={value} value={value}>{label(value)}</option>)}</select><select className="admin-orders__vendor-select" value={assignment} onChange={(event) => { setAssignment(event.target.value); setPage(1); }}><option value="">Any assignment</option><option value="unassigned">Unassigned</option></select></div>
     {error && <div className="admin-live-case-message" role="alert">{error}<button type="button" className="admin-action" onClick={loadCases}>Try again</button></div>}
     <section className="admin-card admin-card--full admin-live-case-table" aria-busy={loading}>
       {loading ? <div className="admin-live-case-skeleton" role="status" aria-label="Loading support cases">{[1,2,3,4,5].map((row) => <div key={row}><i/><i/><i/><i/></div>)}</div> : cases.length ? <div className="admin-table-wrap"><table className="admin-table"><thead><tr><th>Case</th><th>Customer</th><th>Category / order</th><th>Status</th><th>Priority</th><th>Opened</th><th></th></tr></thead><tbody>{cases.map((item) => <tr key={item.id}><td><Link className="admin-cmp-id" to={`/admin/complaints/${item.id}`}>{item.id.slice(0,8).toUpperCase()}</Link><strong className="admin-live-case-subject">{item.subject}</strong></td><td>{item.customer?.full_name || item.customer?.email || 'Employee'}</td><td>{item.complaint_categories?.name || 'General'}{item.order && <small className="admin-live-case-meta">Order {item.order.order_reference || item.order.order_number || ''}</small>}</td><td><span className={`admin-status admin-status--${['resolved','closed'].includes(item.status) ? 'success' : item.status === 'rejected' ? 'error' : 'warning'}`}>{label(item.status)}</span></td><td><span className={`admin-live-priority admin-live-priority--${item.priority || 'normal'}`}>{label(item.priority || 'normal')}</span></td><td>{date(item.created_at)}</td><td><Link to={`/admin/complaints/${item.id}`} className="admin-link-cta">Review →</Link></td></tr>)}</tbody></table></div> : <div className="admin-live-case-empty"><IconTicket size={26}/><strong>No support cases found</strong><span>Cases created by employees will appear here.</span></div>}
     </section>
+    {!loading && pagination.total > 0 && <Pagination currentPage={pagination.page || page} totalPages={pagination.totalPages || 1} totalItems={pagination.total} itemsPerPage={pagination.limit || 20} label="cases" onPageChange={setPage} />}
   </div>;
 }

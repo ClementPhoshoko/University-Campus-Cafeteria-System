@@ -355,16 +355,30 @@ export default function OrderDetailPage() {
               </div>
             </div>
 
+          </div>
+
+          <div className="order-detail__sidebar">
+            {showCode && <CollectionCode order={order} />}
+            <OrderSummary order={order} />
+            <section className="order-detail__sidebar-actions" aria-label="Order actions">
+              <h3 className="order-detail__panel-title">Order actions</h3>
+              <OrderActions
+                order={order}
+                onCancel={handleCancel}
+                onReorder={handleReorder}
+                onRate={handleRate}
+              />
+            </section>
             <section className="order-support-card">
               <div className="order-support-card__intro">
                 <span className="order-support-card__icon"><IconMessage size={18} stroke={1.8} /></span>
                 <div>
                   <h3>Need help with this order?</h3>
-                  <p>Send the support team a message and track the conversation from your support cases.</p>
+                  <p>Message support and follow the conversation in your cases.</p>
                 </div>
                 {!caseComposerOpen && !createdCase && <button type="button" className="orders-retry" onClick={() => { setCaseError(''); setCaseComposerOpen(true); }}>Contact support</button>}
               </div>
-              {createdCase && <p className="order-support-card__success" role="status">Support case created. <Link to="/my-support">View your case</Link></p>}
+              {createdCase && <p className="order-support-card__success" role="status">Support case created. <Link to="/my-support">View case</Link></p>}
               {caseComposerOpen && <form className="order-support-card__form" onSubmit={handleCreateCase}>
                 <label>Category<select className="admin-input" value={caseCategoryId} onChange={(event) => setCaseCategoryId(event.target.value)}>
                   <option value="">Choose a category</option>{caseCategories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}
@@ -375,17 +389,6 @@ export default function OrderDetailPage() {
                 <div className="order-support-card__actions"><button type="button" className="orders-retry" disabled={caseBusy} onClick={() => setCaseComposerOpen(false)}><IconX size={14} /> Cancel</button><button type="submit" className="orders-retry orders-retry--primary" disabled={caseBusy}>{caseBusy ? 'Sending…' : 'Send to support'}</button></div>
               </form>}
             </section>
-          </div>
-
-          <div className="order-detail__sidebar">
-            {showCode && <CollectionCode order={order} />}
-            <OrderSummary order={order} />
-            <OrderActions
-              order={order}
-              onCancel={handleCancel}
-              onReorder={handleReorder}
-              onRate={handleRate}
-            />
           </div>
         </div>
       </div>

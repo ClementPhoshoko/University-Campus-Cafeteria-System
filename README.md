@@ -1051,7 +1051,6 @@ feedback
 complaints
 complaint_categories
 complaint_events
-support_cases
 ```
 
 ## Corporate catering
@@ -1243,10 +1242,24 @@ the event, preference-gating, dedupe and email-delivery rules.
 
 ```text
 POST   /orders/:orderId/feedback
+GET    /complaint-categories
 POST   /complaints
+GET    /complaints
+GET    /complaints/:caseId
+POST   /complaints/:caseId/replies
 GET    /support/cases
 GET    /support/cases/:caseId
+POST   /support/cases/:caseId/claim
+POST   /support/cases/:caseId/events
+PATCH  /support/cases/:caseId/status
+GET    /admin/complaints
+GET    /admin/complaints/:caseId
+PATCH  /admin/complaints/:caseId
+PATCH  /admin/complaints/:caseId/assignment
+GET    /admin/support-agents
 ```
+
+Support cases use `complaints` as their persisted record and `complaint_events` as the append-only reply and activity timeline. Apply `043_platform_staff_data_scope.sql` before `044_support_case_timeline.sql`. Employee case endpoints expose only public timeline events; Support case details require assignment, and Admin can manage all cases.
 
 ## Vendor API namespace
 
@@ -1343,7 +1356,7 @@ POST   /platform-invitations/:token/register       (create account and accept)
 POST   /platform-invitations/:token/accept         (signed-in account accepts)
 ```
 
-The single-use invitation link verifies the invited email and grants only the selected `support` or `auditor` role on acceptance. Admin/finance roles and vendor memberships are not grantable through this flow. Role-guarded Support and Auditor workspace shells are available. Apply `server/src/docs/migrations/043_platform_staff_data_scope.sql` to restrict direct Supabase reads to assigned support case context and auditor audit/security events. Dedicated case and auditor APIs remain in [the admin plan](client/src/features/admin/next_plan.md).
+The single-use invitation link verifies the invited email and grants only the selected `support` or `auditor` role on acceptance. Admin/finance roles and vendor memberships are not grantable through this flow. Role-guarded Support and Auditor workspace shells are available. Apply migrations `043_platform_staff_data_scope.sql` and `044_support_case_timeline.sql` in order to restrict direct Supabase reads and enable the case event timeline. The Support case APIs are implemented; auditor-specific APIs remain in [the admin plan](client/src/features/admin/next_plan.md).
 
 Planned (dashboard/reports/configuration):
 

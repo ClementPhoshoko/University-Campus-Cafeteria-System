@@ -32,7 +32,8 @@ test('finance approvals allow finance and admin, while corporate requests use re
   assert.match(corporateRoutes, /const canRequest = requireRole\(\.\.\.CORPORATE_REQUEST_ROLES\)/);
 });
 
-test('unimplemented support and auditor placeholders are not exposed as admin pages', () => {
-  assert.doesNotMatch(app, /path="\/(support|audit)"/);
+test('support and auditor workspaces stay role-guarded while admin audit remains admin-only', () => {
+  assert.match(app, /<Route element=\{<PlatformRoleRoute role="support" \/>\}>[\s\S]*?path="\/support"/);
+  assert.match(app, /<Route element=\{<PlatformRoleRoute role="auditor" \/>\}>[\s\S]*?path="\/audit"/);
   assert.match(app, /path="\/admin\/audit" element=\{<AdminAuditLogPage \/>\}/);
 });
