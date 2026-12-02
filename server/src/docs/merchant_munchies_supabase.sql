@@ -614,6 +614,18 @@ create table if not exists public.complaint_categories (
   is_active boolean not null default true
 );
 
+insert into public.complaint_categories (name)
+values
+  ('Order problem'),
+  ('Missing or incorrect items'),
+  ('Food quality or safety'),
+  ('Collection or pickup'),
+  ('Payment or refund'),
+  ('Vendor service'),
+  ('App or account issue'),
+  ('Other')
+on conflict (name) do nothing;
+
 create table if not exists public.complaints (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references public.profiles(id) on delete restrict,

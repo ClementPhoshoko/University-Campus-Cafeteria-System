@@ -9,6 +9,7 @@ import OrderItemList from '../../components/orders/OrderItemList.jsx';
 import OrderSummary from '../../components/orders/OrderSummary.jsx';
 import CollectionCode from '../../components/orders/CollectionCode.jsx';
 import OrderActions from '../../components/orders/OrderActions.jsx';
+import CustomDropdown from '../../components/ui/CustomDropdown.jsx';
 import MockPaymentPanel from '../cart/MockPaymentPanel.jsx';
 import { useAuth } from '../../hooks/useAuth.js';
 import { useFetch } from '../../hooks/useFetch.js';
@@ -376,13 +377,19 @@ export default function OrderDetailPage() {
                   <h3>Need help with this order?</h3>
                   <p>Message support and follow the conversation in your cases.</p>
                 </div>
-                {!caseComposerOpen && !createdCase && <button type="button" className="orders-retry" onClick={() => { setCaseError(''); setCaseComposerOpen(true); }}>Contact support</button>}
               </div>
+              {!caseComposerOpen && !createdCase && <div className="order-support-card__actions order-support-card__actions--contact"><button type="button" className="orders-retry" onClick={() => { setCaseError(''); setCaseComposerOpen(true); }}>Contact support</button></div>}
               {createdCase && <p className="order-support-card__success" role="status">Support case created. <Link to="/my-support">View case</Link></p>}
               {caseComposerOpen && <form className="order-support-card__form" onSubmit={handleCreateCase}>
-                <label>Category<select className="admin-input" value={caseCategoryId} onChange={(event) => setCaseCategoryId(event.target.value)}>
-                  <option value="">Choose a category</option>{caseCategories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}
-                </select></label>
+                <CustomDropdown
+                  label="Category"
+                  ariaLabel="Support case category"
+                  placeholder="Choose an issue type"
+                  options={caseCategories.map((category) => ({ id: category.id, name: category.name }))}
+                  value={caseCategories.find((category) => category.id === caseCategoryId) || null}
+                  onChange={(option) => setCaseCategoryId(option.id)}
+                  showAvailabilityStatus={false}
+                />
                 <label>Subject<input className="admin-input" value={caseSubject} onChange={(event) => setCaseSubject(event.target.value)} maxLength={160} required placeholder="What do you need help with?" /></label>
                 <label>Details<textarea className="admin-input" value={caseDescription} onChange={(event) => setCaseDescription(event.target.value)} rows={4} maxLength={5000} required placeholder="Describe what happened and how we can help." /></label>
                 {caseError && <p className="orders-action-error" role="alert">{caseError}</p>}

@@ -6,6 +6,18 @@ alter table public.complaints
     check (priority in ('low', 'normal', 'high', 'urgent')),
   add column if not exists first_response_at timestamptz;
 
+insert into public.complaint_categories (name)
+values
+  ('Order problem'),
+  ('Missing or incorrect items'),
+  ('Food quality or safety'),
+  ('Collection or pickup'),
+  ('Payment or refund'),
+  ('Vendor service'),
+  ('App or account issue'),
+  ('Other')
+on conflict (name) do nothing;
+
 create index if not exists idx_complaints_priority_created
   on public.complaints(priority, created_at asc);
 create index if not exists idx_complaints_assigned_status_created
