@@ -50,6 +50,140 @@ tags:
     description: Reporting and analytics
 
 paths:
+  '/admin/platform-invitations':
+    get:
+      tags: [Administration]
+      summary: List platform staff invitations
+      description: Returns recent platform invitations. Requires the admin role.
+      operationId: listPlatformInvitations
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Paginated platform invitations
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  invitations:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id: { type: string, format: uuid }
+                        email: { type: string, format: email }
+                        role: { type: string, enum: [support, auditor] }
+                        status: { type: string, enum: [pending, accepted, revoked, expired] }
+                        expires_at: { type: string, format: date-time }
+                        created_at: { type: string, format: date-time }
+                  pagination: { $ref: '#/components/schemas/Pagination' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      tags: [Administration]
+      summary: Invite platform staff
+      description: Sends a single-use invitation that grants only support or auditor access after acceptance. Requires the admin role.
+      operationId: createPlatformInvitation
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, role]
+              properties:
+                email: { type: string, format: email, maxLength: 254 }
+                role: { type: string, enum: [support, auditor] }
+      responses:
+        '201': { description: Invitation created and emailed }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '502': { description: Email delivery failed; the invitation is revoked }
+
+  '/admin/platform-invitations/{invitationId}':
+    delete:
+      tags: [Administration]
+      summary: Revoke a pending platform invitation
+      operationId: revokePlatformInvitation
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: invitationId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200': { description: Invitation revoked }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { description: Invitation is not pending }
+
+  '/platform-invitations/{token}':
+    get:
+      tags: [Administration]
+      summary: Preview a platform staff invitation
+      operationId: getPublicPlatformInvitation
+      security: []
+      parameters:
+        - name: token
+          in: path
+          required: true
+          schema: { type: string, minLength: 43, maxLength: 43 }
+      responses:
+        '200': { description: Invitation email, role, and expiry }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '410': { description: Invitation expired, revoked, or already accepted }
+
+  '/platform-invitations/{token}/register':
+    post:
+      tags: [Administration]
+      summary: Create an account and accept a platform invitation
+      operationId: registerAndAcceptPlatformInvitation
+      security: []
+      parameters:
+        - name: token
+          in: path
+          required: true
+          schema: { type: string, minLength: 43, maxLength: 43 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [full_name, password]
+              properties:
+                full_name: { type: string, minLength: 1, maxLength: 120 }
+                password: { type: string, minLength: 8, maxLength: 128, format: password }
+      responses:
+        '201': { description: Account created and invitation accepted }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '409': { description: An account already exists; sign in to accept the invitation }
+        '410': { description: Invitation expired, revoked, or already accepted }
+
+  '/platform-invitations/{token}/accept':
+    post:
+      tags: [Administration]
+      summary: Accept a platform invitation with an existing account
+      operationId: acceptPlatformInvitation
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: token
+          in: path
+          required: true
+          schema: { type: string, minLength: 43, maxLength: 43 }
+      responses:
+        '200': { description: Invitation accepted and role granted }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { description: Signed-in email does not match the invitation }
+        '410': { description: Invitation expired, revoked, or already accepted }
+
   '/health':
     get:
       tags:

@@ -2,11 +2,10 @@ import { Navigate, Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from '../../hooks/useAuth.js';
 import { useRoles } from '../../hooks/useRoles.js';
 import SessionExpiredScreen from './SessionExpiredScreen.jsx';
+import { hasAnyRole, ROLE_ROUTE_ACCESS } from './roleAccessPolicy.js';
 import connectedAvatar from '../../assets/avatars/connected_avatar.webp';
 import notConnectedAvatar from '../../assets/avatars/not_connected_avatar.webp';
 import '../../features/auth/auth.css';
-
-const APPROVAL_ROLES = ['admin', 'finance'];
 
 export default function ApprovalRoute() {
   const { user, initialized, sessionIssue } = useAuth();
@@ -34,7 +33,7 @@ export default function ApprovalRoute() {
     return <Navigate to={redirectTo} replace />;
   }
 
-  if (!roles.some((role) => APPROVAL_ROLES.includes(role))) {
+  if (!hasAnyRole(roles, ROLE_ROUTE_ACCESS.finance)) {
     return <Navigate to="/" replace />;
   }
 

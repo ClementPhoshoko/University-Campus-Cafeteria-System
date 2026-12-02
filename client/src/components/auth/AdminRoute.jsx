@@ -2,11 +2,10 @@ import { Navigate, Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from '../../hooks/useAuth.js';
 import { useRoles } from '../../hooks/useRoles.js';
 import SessionExpiredScreen from './SessionExpiredScreen.jsx';
+import { hasAnyRole, ROLE_ROUTE_ACCESS } from './roleAccessPolicy.js';
 import connectedAvatar from '../../assets/avatars/connected_avatar.webp';
 import notConnectedAvatar from '../../assets/avatars/not_connected_avatar.webp';
 import '../../features/auth/auth.css';
-
-const ADMIN_ROLES = ['admin'];
 
 export default function AdminRoute() {
   const { user, initialized, sessionIssue } = useAuth();
@@ -34,9 +33,7 @@ export default function AdminRoute() {
     return <Navigate to={redirectTo} replace />;
   }
 
-  const isAdmin = roles.some((role) => ADMIN_ROLES.includes(role));
-
-  if (!isAdmin) {
+  if (!hasAnyRole(roles, ROLE_ROUTE_ACCESS.admin)) {
     return <Navigate to="/" replace />;
   }
 

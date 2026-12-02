@@ -1332,6 +1332,19 @@ POST   /admin/users/:userId/roles
 DELETE /admin/users/:userId/roles/:role
 ```
 
+Platform staff invitations (admin-only; migration `041_platform_staff_invitations.sql`):
+
+```text
+GET    /admin/platform-invitations                 (paginated invitation history)
+POST   /admin/platform-invitations                 (invite support or auditor by email)
+DELETE /admin/platform-invitations/:invitationId   (revoke a pending invitation)
+GET    /platform-invitations/:token                (public invitation preview)
+POST   /platform-invitations/:token/register       (create account and accept)
+POST   /platform-invitations/:token/accept         (signed-in account accepts)
+```
+
+The single-use invitation link verifies the invited email and grants only the selected `support` or `auditor` role on acceptance. Admin/finance roles and vendor memberships are not grantable through this flow. Support and auditor workspaces are tracked separately in [the admin plan](client/src/features/admin/next_plan.md).
+
 Planned (dashboard/reports/configuration):
 
 ```text

@@ -17,6 +17,7 @@ import siteRoutes from './routes/siteRoutes.js';
 import adminSiteRoutes from './routes/adminSiteRoutes.js';
 import vendorRoutes from './routes/vendorRoutes.js';
 import vendorInvitationRoutes from './routes/vendorInvitationRoutes.js';
+import platformInvitationRoutes from './routes/platformInvitationRoutes.js';
 import cartRoutes from './routes/cartRoutes.js';
 import orderRoutes from './routes/orderRoutes.js';
 import corporateRoutes from './routes/corporateRoutes.js';
@@ -26,6 +27,7 @@ import adminVendorRoutes from './routes/adminVendorRoutes.js';
 import adminAssetRoutes from './routes/adminAssetRoutes.js';
 import assetRoutes from './routes/assetRoutes.js';
 import adminAuditRoutes from './routes/adminAuditRoutes.js';
+import adminPlatformInvitationRoutes from './routes/adminPlatformInvitationRoutes.js';
 import geocodeRoutes from './routes/geocodeRoutes.js';
 import { bootstrapSuperAdmin } from './services/bootstrapSuperAdmin.js';
 import { startCartExpiryWorker } from './services/cartExpiry.js';
@@ -63,7 +65,7 @@ app.use(express.json({
   verify: (req, res, buf) => { req.rawBody = buf; },
 }));
 morgan.token('redacted-url', (req) => req.originalUrl.replace(
-  /(\/vendor-invitations\/)[A-Za-z0-9_-]{43}(?=\/|[?#]|$)/g,
+  /(\/(?:vendor|platform)-invitations\/)[A-Za-z0-9_-]{43}(?=\/|[?#]|$)/g,
   '$1[redacted]',
 ));
 app.use(morgan(':method :redacted-url :status :response-time ms - :res[content-length]'));
@@ -85,6 +87,7 @@ app.use('/api/v1', healthRoutes);
 // middleware even when no route matches, so a later invitation GET would still
 // be rejected by the first authenticated router it passed through.
 app.use('/api/v1', vendorInvitationRoutes);
+app.use('/api/v1', platformInvitationRoutes);
 app.use('/api/v1', authRoutes);
 app.use('/api/v1', profileRoutes);
 app.use('/api/v1', emailRoutes);
@@ -101,6 +104,7 @@ app.use('/api/v1', adminVendorRoutes);
 app.use('/api/v1', adminAssetRoutes);
 app.use('/api/v1', assetRoutes);
 app.use('/api/v1', adminAuditRoutes);
+app.use('/api/v1', adminPlatformInvitationRoutes);
 app.use('/api/v1', geocodeRoutes);
 
 app.use((error, req, res, next) => {

@@ -57,6 +57,7 @@ import AdminSettingsPage from './features/admin/AdminSettingsPage.jsx';
 import AdminCatalogueMetadataPage from './features/admin/AdminCatalogueMetadataPage.jsx';
 import VendorOperationsPage from './features/vendor/VendorOperationsPage.jsx';
 import VendorInvitationPage from './features/vendor/VendorInvitationPage.jsx';
+import PlatformInvitationPage from './features/admin/PlatformInvitationPage.jsx';
 import './features/auth/auth.css';
 
 function isOnboardingCompleted(profile) {
@@ -135,6 +136,7 @@ export default function App() {
       <Route path="/auth/recovery" element={<PasswordRecovery />} />
       <Route element={<AuthLayout />}>
         <Route path="/vendor-invitations/:token" element={<VendorInvitationPage />} />
+        <Route path="/platform-invitations/:token" element={<PlatformInvitationPage />} />
       </Route>
 
       <Route element={<ProtectedRoute />}>
@@ -193,8 +195,6 @@ export default function App() {
           <Route path="/admin/audit" element={<AdminAuditLogPage />} />
           <Route path="/admin/settings" element={<AdminSettingsPage />} />
           <Route path="/admin/catalogue-metadata" element={<AdminCatalogueMetadataPage />} />
-          <Route path="/support" element={<PlaceholderPage title="Support Centre" />} />
-          <Route path="/audit" element={<PlaceholderPage title="Audit Logs" />} />
         </Route>
       </Route>
 

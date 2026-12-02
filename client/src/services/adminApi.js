@@ -328,6 +328,22 @@ export function listVendorInvitations(token, vendorId, options) {
   return adminRequest(`/admin/vendors/${vendorId}/invitations`, { token, ...options });
 }
 
+export function listPlatformInvitations(token, params = {}, options) {
+  return adminRequest('/admin/platform-invitations', { token, query: params, ...options });
+}
+
+export function createPlatformInvitation(token, payload, options) {
+  return adminRequest('/admin/platform-invitations', {
+    method: 'POST', token, body: payload, ...options,
+  });
+}
+
+export function revokePlatformInvitation(token, invitationId, options) {
+  return adminRequest(`/admin/platform-invitations/${invitationId}`, {
+    method: 'DELETE', token, ...options,
+  });
+}
+
 export function createVendorInvitation(token, vendorId, payload, options) {
   return adminRequest(`/admin/vendors/${vendorId}/invitations`, {
     method: 'POST',

@@ -21,16 +21,30 @@ This plan covers unfinished admin pages and platform roles after the current ven
 - **Announcements:** list/detail pages use static demo data. A database table is present in the base schema, but there is no admin announcement API/controller connecting the page to stored announcements or delivery outcomes.
 - **Settings/configuration:** `AdminSettingsPage.jsx` reads static settings, fee rules, tax rates, feature flags, and other sections from `adminMockData.js`. There are configuration tables and admin database policies, but no matching admin configuration API/controller. The documented `PATCH /admin/configuration` endpoint is not implemented.
 - **Auditor role:** `auditor` can be assigned, but `/audit` is another placeholder and the live audit page is admin-guarded. There is no dedicated read-only auditor route/workspace or explicitly defined audit-only API access.
-- **Platform-role onboarding:** Admin role assignment targets existing profiles. There is no admin invitation/onboarding path for support or auditor accounts comparable to vendor invitations.
+- **Platform-role onboarding:** Admin → Users & Roles now supports time-limited, single-use Support/Auditor invitations, account creation or sign-in, acceptance, and revocation. Finance/admin invitation remains on the separately controlled provisioning process. The role-specific support/auditor workspaces are not built yet, and the acceptance page says so.
 - **API documentation:** `README.md` still describes some dashboard, report, and configuration APIs as planned and should be updated as these phases ship. It also lists support endpoints without corresponding server routes.
+
+### Access policy baseline
+
+- **Admin:** full administration workspace and admin APIs.
+- **Finance:** corporate approvals and corporate report; no user, vendor, campus, settings, or general admin access.
+- **Support:** future case queue and case-scoped order context/actions only; no admin configuration or finance actions.
+- **Auditor:** future read-only audit views only; no operational mutations.
+- **Identity onboarding:** authenticate through the approved identity provider, then grant platform roles to the existing profile in Admin → Users & Roles. A dedicated invite flow is still an open requirement; role assignment alone does not create an identity account.
+- **Vendor staff/manager:** remain membership-derived and vendor-scoped. **Catering requester/employee:** remain in employee routes and corporate requester APIs.
+
+The admin and finance role sets are now expressed in `client/src/components/auth/roleAccessPolicy.js`; support and auditor policy entries are isolated but have no mounted workspace routes yet. Placeholder `/support` and `/audit` routes have been removed. The existing live audit tool remains at `/admin/audit` for admins until read-only auditor API access is implemented.
 
 ## Delivery plan
 
 ### 1. Define role boundaries and account onboarding
 
-- [ ] Specify the allowed surfaces and API permissions for `admin`, `finance`, `support`, and `auditor`; keep vendor roles membership-scoped and employee/catering requester access unchanged.
-- [ ] Define how support and auditor identities are invited, activated, and revoked. Reuse the approved identity-provider flow and audited admin role assignment; do not add password handling to the app.
-- [ ] Add dedicated route guards/workspace shells for support and auditor. Remove the placeholder `/support` and `/audit` routes or make them deliberate redirects to the proper workspaces.
+- [x] Specify the allowed surfaces and API permissions for `admin`, `finance`, `support`, and `auditor`; keep vendor roles membership-scoped and employee/catering requester access unchanged.
+- [x] Define how support and auditor identities are invited, activated, and revoked. Reuse the vendor-invitation experience with a separate platform invitation record and role grant; do not add password handling outside the existing secure invitation flow.
+- [x] Build admin create/list/revoke APIs and the single-use email acceptance flow, restricted to Support and Auditor roles with audit records.
+- [x] Apply migration `041_platform_staff_invitations.sql` to the target Supabase project.
+- [ ] Verify new/existing account acceptance, wrong-email rejection, expiry, reuse, revocation, and role access end to end against the target Supabase project.
+- [ ] Add dedicated route guards/workspace shells for support and auditor. Placeholder `/support` and `/audit` routes are removed until the workspaces exist.
 - [ ] Ensure support can access only assigned/authorized cases and necessary order context; ensure auditors have read-only access and cannot invoke admin mutations.
 - [ ] Verify direct URL access and API authorization for each role, including denied write requests.
 

@@ -9698,6 +9698,99 @@ select.admin-input {
   border-bottom: 1px solid var(--color-border-subtle);
 }
 
+.admin-platform-invites {
+  margin-bottom: var(--space-4);
+}
+
+.admin-platform-invites .admin-card__head {
+  align-items: flex-start;
+}
+
+.admin-platform-invites__intro {
+  max-width: 62ch;
+  margin: 6px 0 0;
+  color: var(--color-text-secondary);
+  font-size: .8rem;
+  line-height: 1.5;
+}
+
+.admin-platform-invites__actions {
+  display: flex;
+  flex: 0 0 auto;
+  gap: var(--space-2);
+}
+
+.admin-platform-invites__notice,
+.admin-platform-invites__error {
+  margin: 0 0 var(--space-3);
+  font-size: .82rem;
+}
+
+.admin-platform-invites__notice { color: var(--success-700); }
+.admin-platform-invites__error { color: var(--color-danger-700, #a12222); }
+
+.admin-platform-invites__list {
+  border-top: 1px solid var(--color-border-subtle);
+}
+
+.admin-platform-invites__row {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3) 0;
+  border-bottom: 1px solid var(--color-border-subtle);
+}
+
+.admin-platform-invites__row:last-child { border-bottom: 0; }
+
+.admin-platform-invites__icon {
+  display: grid;
+  width: 36px;
+  height: 36px;
+  flex: 0 0 36px;
+  place-items: center;
+  border-radius: var(--radius-md);
+  color: var(--color-action-primary);
+  background: var(--color-action-secondary);
+}
+
+.admin-platform-invites__identity {
+  display: grid;
+  min-width: 0;
+  flex: 1;
+  gap: 3px;
+}
+
+.admin-platform-invites__identity strong {
+  overflow-wrap: anywhere;
+  color: var(--color-text-primary);
+  font-size: .84rem;
+}
+
+.admin-platform-invites__identity span,
+.admin-platform-invites__empty {
+  color: var(--color-text-secondary);
+  font-size: .76rem;
+}
+
+.admin-platform-invites__empty { padding: var(--space-4) 0; }
+
+.admin-platform-invites__loading { display: grid; gap: 12px; }
+.admin-platform-invites__skeleton { display: flex; align-items: center; gap: 16px; }
+.admin-platform-invites__skeleton span:nth-child(1) { width: 180px; height: 14px; }
+.admin-platform-invites__skeleton span:nth-child(2) { width: 110px; height: 12px; }
+.admin-platform-invites__skeleton span:nth-child(3) { width: 80px; height: 12px; margin-left: auto; }
+.admin-platform-invite__note { margin: 12px 0 0; color: var(--color-text-secondary); font-size: .76rem; line-height: 1.5; }
+
+@media (max-width: 600px) {
+  .admin-platform-invites .admin-card__head { flex-direction: column; }
+  .admin-platform-invites__actions { width: 100%; }
+  .admin-platform-invites__actions button { flex: 1; justify-content: center; }
+  .admin-platform-invites__row { align-items: flex-start; flex-wrap: wrap; }
+  .admin-platform-invites__row .admin-action { margin-left: 48px; }
+}
+
 .admin-users-header__info {
   display: flex;
   flex-direction: column;
