@@ -1124,8 +1124,13 @@ as $$
         or (select private.is_vendor_member(o.vendor_id))
         or (select private.is_admin())
         or (select private.is_finance())
-        or (select private.is_support())
-        or (select private.is_auditor())
+        or (
+          (select private.is_support())
+          and exists (
+            select 1 from public.complaints c
+            where c.order_id = o.id and c.assigned_to = (select auth.uid())
+          )
+        )
       )
   );
 $$;
@@ -1151,9 +1156,14 @@ as $$
         )
         or (select private.is_vendor_member(o.vendor_id))
         or (select private.is_admin())
-        or (select private.is_support())
         or (select private.is_finance())
-        or (select private.is_auditor())
+        or (
+          (select private.is_support())
+          and exists (
+            select 1 from public.complaints c
+            where c.order_id = p_order_id and c.assigned_to = (select auth.uid())
+          )
+        )
       )
   );
 $$;
@@ -1506,8 +1516,13 @@ for select to authenticated
 using (
   id = (select auth.uid())
   or (select private.is_admin())
-  or (select private.is_support())
-  or (select private.is_auditor())
+  or (
+    (select private.is_support())
+    and exists (
+      select 1 from public.complaints c
+      where c.user_id = profiles.id and c.assigned_to = (select auth.uid())
+    )
+  )
 );
 
 create policy user_roles_self_or_admin on public.user_roles
@@ -1515,7 +1530,6 @@ for select to authenticated
 using (
   user_id = (select auth.uid())
   or (select private.is_admin())
-  or (select private.is_auditor())
 );
 
 create policy sites_authenticated_read on public.sites
@@ -1634,8 +1648,13 @@ using (
   or (select private.is_vendor_member(vendor_id))
   or (select private.is_admin())
   or (select private.is_finance())
-  or (select private.is_support())
-  or (select private.is_auditor())
+  or (
+    (select private.is_support())
+    and exists (
+      select 1 from public.complaints c
+      where c.order_id = orders.id and c.assigned_to = (select auth.uid())
+    )
+  )
 );
 
 create policy order_items_authorized on public.order_items
@@ -1649,10 +1668,30 @@ for select to authenticated using ((select private.can_view_order(order_id)));
 
 create policy payments_authorized on public.payments
 for select to authenticated using (
-  exists (select 1 from public.orders o where o.id = order_id and ((select private.can_view_order(o.id))))
+  exists (
+    select 1 from public.orders o
+    where o.id = order_id
+      and (
+        o.user_id = (select auth.uid())
+        or (select private.is_vendor_member(o.vendor_id))
+        or (select private.is_admin())
+        or (select private.is_finance())
+      )
+  )
 );
 create policy refunds_authorized on public.refunds
-for select to authenticated using ((select private.can_view_order(order_id)) or (select private.is_finance()) or (select private.is_admin()));
+for select to authenticated using (
+  exists (
+    select 1 from public.orders o
+    where o.id = order_id
+      and (
+        o.user_id = (select auth.uid())
+        or (select private.is_vendor_member(o.vendor_id))
+        or (select private.is_admin())
+        or (select private.is_finance())
+      )
+  )
+);
 
 create policy favorites_vendor_owner on public.favorite_vendors
 for select to authenticated using (user_id = (select auth.uid()));
@@ -1677,17 +1716,20 @@ for select to authenticated using (
   user_id = (select auth.uid())
   or (select private.is_vendor_member(vendor_id))
   or (select private.is_admin())
-  or (select private.is_support())
-  or (select private.is_auditor())
+  or (
+    (select private.is_support())
+    and exists (
+      select 1 from public.complaints c
+      where c.order_id = ratings.order_id and c.assigned_to = (select auth.uid())
+    )
+  )
 );
 
 create policy complaint_owner_or_authorized on public.complaints
 for select to authenticated using (
   user_id = (select auth.uid())
-  or assigned_to = (select auth.uid())
+  or (assigned_to = (select auth.uid()) and (select private.is_support()))
   or (select private.is_admin())
-  or (select private.is_support())
-  or (select private.is_auditor())
   or (vendor_id is not null and (select private.is_vendor_member(vendor_id)))
 );
 

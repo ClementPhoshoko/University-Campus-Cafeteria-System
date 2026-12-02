@@ -2,7 +2,7 @@ import { navigationItems } from './navigationItems.jsx';
 import NavigationItem from './NavigationItem.jsx';
 import { useRoles } from '../../hooks/useRoles.js';
 
-const CORE_KEYS = ['home', 'cafeterias', 'orders', 'vendor', 'profile'];
+const CORE_KEYS = ['home', 'cafeterias', 'orders', 'vendor', 'support', 'audit', 'profile'];
 
 /** Fixed bottom navigation for <768px viewports. Hidden on desktop via CSS. */
 export default function MobileBottomNav() {

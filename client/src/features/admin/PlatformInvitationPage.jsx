@@ -87,6 +87,8 @@ export default function PlatformInvitationPage() {
 
   const hasMatchingAccount = user && normalizeEmail(user.email) === normalizeEmail(invitation?.email);
   const roleLabel = ROLE_LABELS[invitation?.role] || invitation?.role;
+  const workspacePath = accepted?.role === 'auditor' ? '/audit' : '/support';
+  const workspaceLink = user ? workspacePath : `/login?returnTo=${encodeURIComponent(workspacePath)}`;
 
   if (loading) return <p className="auth-subtitle" role="status">Loading invitation…</p>;
   if (invitationError) return <>
@@ -99,8 +101,8 @@ export default function PlatformInvitationPage() {
     <h1 className="auth-heading">Your staff access is ready</h1>
     <p className="auth-subtitle">You accepted the {ROLE_LABELS[accepted.role] || accepted.role} invitation for {invitation.email}.</p>
     {message && <p className="vendor-invitation__notice" role="status">{message}</p>}
-    <p className="vendor-invitation__proof-note">The role is now attached to your account. Your role-specific workspace will appear here when it is enabled.</p>
-    <Link to="/" className="vendor-invitation__continue">Return to Merchant Munchies</Link>
+    <p className="vendor-invitation__proof-note">The role is attached to your account. Open your role-specific workspace to continue.</p>
+    <Link to={workspaceLink} className="vendor-invitation__continue">{user ? `Open ${roleLabel} workspace` : 'Sign in to open your workspace'}</Link>
   </>;
 
   return <>

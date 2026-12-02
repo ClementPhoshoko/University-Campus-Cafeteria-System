@@ -18,4 +18,7 @@ test('future support and auditor route policies remain isolated', () => {
   assert.equal(hasAnyRole(['support'], ROLE_ROUTE_ACCESS.auditor), false);
   assert.equal(hasAnyRole(['auditor'], ROLE_ROUTE_ACCESS.support), false);
   assert.equal(hasAnyRole(['admin'], ROLE_ROUTE_ACCESS.support), false);
+  assert.equal(hasAnyRole(['admin'], ROLE_ROUTE_ACCESS.auditor), false);
+  assert.equal(hasAnyRole(['finance'], ROLE_ROUTE_ACCESS.support), false);
+  assert.equal(hasAnyRole(['finance'], ROLE_ROUTE_ACCESS.auditor), false);
 });

@@ -12,16 +12,17 @@ This plan covers unfinished admin pages and platform roles after the current ven
 - **Orders:** order list/detail and admin interventions use the API.
 - **Corporate catering:** approvals and the corporate finance report are integrated; finance has a separate approvals/report workspace.
 - **Audit logs:** `/admin/audit` uses the audit API with filtering and pagination.
+- **Support/Auditor workspace entry:** `/support` and `/audit` now have isolated platform-role guards, focused workspace shells, responsive navigation, and role-specific landing pages. These shells do not yet expose case or audit data.
 
 ### Incomplete or still demo-driven
 
 - **Admin dashboard:** `AdminDashboardPage.jsx` reads KPI, chart, activity, vendor, cafeteria, approval, and failed-payment data from `adminMockData.js`. Several dashboard actions are display-only. The documented `GET /admin/dashboard` endpoint is not implemented in the server routes.
 - **Standard reports:** the corporate report is live, but sales, vendor-performance, demand, and peak-time reports in `AdminReportsPage.jsx` use static mock data. The documented general `GET /admin/reports` endpoint is not implemented.
-- **Complaints and support cases:** complaint list/detail pages use `adminMockData.js`. There is no support-case API/controller in the server route inventory. `/support` currently renders a placeholder inside the admin route tree, so it is not a usable support-role workspace. `support_cases` is named in the project data plan but is not an implemented flow.
+- **Complaints and support cases:** complaint list/detail pages use `adminMockData.js`. There is no support-case API/controller in the server route inventory. The support workspace shell is mounted, but `support_cases` and the assigned case queue are not implemented.
 - **Announcements:** list/detail pages use static demo data. A database table is present in the base schema, but there is no admin announcement API/controller connecting the page to stored announcements or delivery outcomes.
 - **Settings/configuration:** `AdminSettingsPage.jsx` reads static settings, fee rules, tax rates, feature flags, and other sections from `adminMockData.js`. There are configuration tables and admin database policies, but no matching admin configuration API/controller. The documented `PATCH /admin/configuration` endpoint is not implemented.
-- **Auditor role:** `auditor` can be assigned, but `/audit` is another placeholder and the live audit page is admin-guarded. There is no dedicated read-only auditor route/workspace or explicitly defined audit-only API access.
-- **Platform-role onboarding:** Admin → Users & Roles now supports time-limited, single-use Support/Auditor invitations, account creation or sign-in, acceptance, and revocation. Finance/admin invitation remains on the separately controlled provisioning process. The role-specific support/auditor workspaces are not built yet, and the acceptance page says so.
+- **Auditor role:** the isolated `/audit` workspace shell is available, but it has no auditor-specific read-only audit API. The live audit page remains admin-guarded.
+- **Platform-role onboarding:** Admin → Users & Roles supports time-limited, single-use Support/Auditor invitations, account creation or sign-in, acceptance, and revocation. The acceptance page routes accepted users to their role workspace. Finance/admin invitation remains on the separately controlled provisioning process.
 - **API documentation:** `README.md` still describes some dashboard, report, and configuration APIs as planned and should be updated as these phases ship. It also lists support endpoints without corresponding server routes.
 
 ### Access policy baseline
@@ -30,10 +31,10 @@ This plan covers unfinished admin pages and platform roles after the current ven
 - **Finance:** corporate approvals and corporate report; no user, vendor, campus, settings, or general admin access.
 - **Support:** future case queue and case-scoped order context/actions only; no admin configuration or finance actions.
 - **Auditor:** future read-only audit views only; no operational mutations.
-- **Identity onboarding:** authenticate through the approved identity provider, then grant platform roles to the existing profile in Admin → Users & Roles. A dedicated invite flow is still an open requirement; role assignment alone does not create an identity account.
+- **Identity onboarding:** Support and Auditor identities use the dedicated single-use invitation flow; Finance/Admin provisioning remains separately controlled. Vendor roles remain membership-derived.
 - **Vendor staff/manager:** remain membership-derived and vendor-scoped. **Catering requester/employee:** remain in employee routes and corporate requester APIs.
 
-The admin and finance role sets are now expressed in `client/src/components/auth/roleAccessPolicy.js`; support and auditor policy entries are isolated but have no mounted workspace routes yet. Placeholder `/support` and `/audit` routes have been removed. The existing live audit tool remains at `/admin/audit` for admins until read-only auditor API access is implemented.
+The admin, finance, support, and auditor route policies are expressed in `client/src/components/auth/roleAccessPolicy.js`. Support and auditor have isolated frontend route guards and workspace shells. Migration `043_platform_staff_data_scope.sql` narrows direct Supabase reads to assigned support cases/order context and auditor audit/security events; apply and verify it before relying on those database boundaries. Dedicated case and auditor APIs remain unimplemented. The existing live audit tool remains at `/admin/audit` for admins until read-only auditor API access is implemented.
 
 ## Delivery plan
 
@@ -42,10 +43,11 @@ The admin and finance role sets are now expressed in `client/src/components/auth
 - [x] Specify the allowed surfaces and API permissions for `admin`, `finance`, `support`, and `auditor`; keep vendor roles membership-scoped and employee/catering requester access unchanged.
 - [x] Define how support and auditor identities are invited, activated, and revoked. Reuse the vendor-invitation experience with a separate platform invitation record and role grant; do not add password handling outside the existing secure invitation flow.
 - [x] Build admin create/list/revoke APIs and the single-use email acceptance flow, restricted to Support and Auditor roles with audit records.
-- [x] Apply migration `041_platform_staff_invitations.sql` to the target Supabase project.
-- [ ] Verify new/existing account acceptance, wrong-email rejection, expiry, reuse, revocation, and role access end to end against the target Supabase project.
-- [ ] Add dedicated route guards/workspace shells for support and auditor. Placeholder `/support` and `/audit` routes are removed until the workspaces exist.
-- [ ] Ensure support can access only assigned/authorized cases and necessary order context; ensure auditors have read-only access and cannot invoke admin mutations.
+- [x] Apply migrations `041_platform_staff_invitations.sql` and `042_platform_invitation_role_enum_cast.sql` to the target Supabase project.
+- [x] Verify invitation creation and successful acceptance with an existing invited account (confirmed by the user).
+- [ ] Verify new-account registration, wrong-email rejection, expiry, reuse, revocation, direct URL access, and API role access end to end against the target Supabase project.
+- [x] Add dedicated route guards/workspace shells for support and auditor; route accepted invitees to the matching workspace.
+- [ ] Apply migration `043_platform_staff_data_scope.sql` and verify support can read only assigned/authorized case context while auditors can read audit/security events without operational or admin mutation access.
 - [ ] Verify direct URL access and API authorization for each role, including denied write requests.
 
 ### 2. Build support cases and connect complaints

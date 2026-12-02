@@ -7,6 +7,7 @@ import AuthLayout from './components/AuthLayout.jsx';
 import PublicOnlyRoute from './components/auth/PublicOnlyRoute.jsx';
 import ProtectedRoute from './components/auth/ProtectedRoute.jsx';
 import AdminRoute from './components/auth/AdminRoute.jsx';
+import PlatformRoleRoute from './components/auth/PlatformRoleRoute.jsx';
 import ApprovalRoute from './components/auth/ApprovalRoute.jsx';
 import ApplicationHeader from './components/layout/ApplicationHeader.jsx';
 import MobileBottomNav from './components/layout/MobileBottomNav.jsx';
@@ -58,6 +59,9 @@ import AdminCatalogueMetadataPage from './features/admin/AdminCatalogueMetadataP
 import VendorOperationsPage from './features/vendor/VendorOperationsPage.jsx';
 import VendorInvitationPage from './features/vendor/VendorInvitationPage.jsx';
 import PlatformInvitationPage from './features/admin/PlatformInvitationPage.jsx';
+import PlatformStaffWorkspaceLayout from './features/platformStaff/PlatformStaffWorkspaceLayout.jsx';
+import SupportWorkspacePage from './features/platformStaff/SupportWorkspacePage.jsx';
+import AuditorWorkspacePage from './features/platformStaff/AuditorWorkspacePage.jsx';
 import './features/auth/auth.css';
 
 function isOnboardingCompleted(profile) {
@@ -170,6 +174,16 @@ export default function App() {
               <Route index element={<CorporateApprovalsPage />} />
               <Route path="report" element={<FinanceCorporateReportPage />} />
             </Route>
+          <Route element={<PlatformRoleRoute role="support" />}>
+            <Route path="/support" element={<PlatformStaffWorkspaceLayout role="support" />}>
+              <Route index element={<SupportWorkspacePage />} />
+            </Route>
+          </Route>
+          <Route element={<PlatformRoleRoute role="auditor" />}>
+            <Route path="/audit" element={<PlatformStaffWorkspaceLayout role="auditor" />}>
+              <Route index element={<AuditorWorkspacePage />} />
+            </Route>
+          </Route>
           </Route>
         </Route>
       </Route>

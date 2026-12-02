@@ -1343,7 +1343,7 @@ POST   /platform-invitations/:token/register       (create account and accept)
 POST   /platform-invitations/:token/accept         (signed-in account accepts)
 ```
 
-The single-use invitation link verifies the invited email and grants only the selected `support` or `auditor` role on acceptance. Admin/finance roles and vendor memberships are not grantable through this flow. Support and auditor workspaces are tracked separately in [the admin plan](client/src/features/admin/next_plan.md).
+The single-use invitation link verifies the invited email and grants only the selected `support` or `auditor` role on acceptance. Admin/finance roles and vendor memberships are not grantable through this flow. Role-guarded Support and Auditor workspace shells are available. Apply `server/src/docs/migrations/043_platform_staff_data_scope.sql` to restrict direct Supabase reads to assigned support case context and auditor audit/security events. Dedicated case and auditor APIs remain in [the admin plan](client/src/features/admin/next_plan.md).
 
 Planned (dashboard/reports/configuration):
 
