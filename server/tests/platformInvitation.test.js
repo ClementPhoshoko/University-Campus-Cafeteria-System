@@ -40,11 +40,14 @@ test('public acceptance routes and admin invitation routes are registered separa
 
 test('invitation schema stores only support/auditor roles and redemption audits the role grant', async () => {
   const migration = await readFile(new URL('../src/docs/migrations/041_platform_staff_invitations.sql', import.meta.url), 'utf8');
+  const enumCastFix = await readFile(new URL('../src/docs/migrations/042_platform_invitation_role_enum_cast.sql', import.meta.url), 'utf8');
   assert.match(migration, /check \(role in \('support', 'auditor'\)\)/);
   assert.match(migration, /create or replace function public\.redeem_platform_invitation/);
   assert.match(migration, /insert into public\.user_roles/);
   assert.match(migration, /insert into public\.audit_logs/);
   assert.match(migration, /grant execute on function public\.redeem_platform_invitation[\s\S]*?to service_role/);
+  assert.match(enumCastFix, /role\s*=\s*p_role::public\.app_role/);
+  assert.match(enumCastFix, /grant execute on function public\.create_platform_invitation[\s\S]*?to service_role/);
 });
 
 test('public invite preview is mounted before authenticated application routers', async () => {

@@ -9699,6 +9699,7 @@ select.admin-input {
 }
 
 .admin-platform-invites {
+  position: relative;
   margin-bottom: 0;
 }
 

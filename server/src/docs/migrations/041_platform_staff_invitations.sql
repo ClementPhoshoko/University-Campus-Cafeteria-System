@@ -56,7 +56,7 @@ begin
 
   for v_existing in
     select * from public.platform_invitations
-     where email = p_email and role = p_role and status = 'pending'
+     where email = p_email and role = p_role::public.app_role and status = 'pending'
      for update
   loop
     update public.platform_invitations

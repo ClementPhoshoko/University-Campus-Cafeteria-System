@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
 import { IconMail, IconRefresh, IconX } from '@tabler/icons-react';
 import { useAuth } from '../../hooks/useAuth.js';
+import { useConfirm } from '../../components/confirmation/ConfirmProvider.jsx';
 import { createPlatformInvitation, listPlatformInvitations, revokePlatformInvitation } from '../../services/adminApi.js';
 import AdminDropdown from '../../components/ui/AdminDropdown.jsx';
+import ModalProgressOverlay from './ModalProgressOverlay.jsx';
 
 const ROLE_LABELS = { support: 'Technical Support', auditor: 'System Auditor' };
 const ROLE_OPTIONS = [
@@ -13,10 +15,12 @@ const expiryDate = (value) => new Intl.DateTimeFormat('en-ZA', { dateStyle: 'med
 
 export default function AdminPlatformInvitationsPanel() {
   const { session } = useAuth();
+  const confirm = useConfirm();
   const token = session?.access_token;
   const [invitations, setInvitations] = useState([]);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
+  const [progressMessages, setProgressMessages] = useState(['Creating invitation...', 'Sending email...', 'Almost there...']);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [email, setEmail] = useState('');
@@ -40,18 +44,26 @@ export default function AdminPlatformInvitationsPanel() {
     event.preventDefault();
     if (!email.trim() || busy) return;
     setBusy(true); setNotice(''); setError('');
+    setProgressMessages(['Creating invitation...', 'Sending email...', 'Almost there...']);
     try {
       const response = await createPlatformInvitation(token, { email: email.trim(), role });
       setInvitations((current) => [response.invitation, ...current.filter((item) => item.email !== response.invitation.email || item.role !== response.invitation.role || item.status !== 'pending')].slice(0, 20));
       setNotice(`Invitation sent to ${response.invitation.email}.`);
-      setEmail(''); setFormOpen(false);
+      setEmail('');
     } catch (sendError) { setError(sendError.message || 'Could not send the invitation. Please try again.'); }
     finally { setBusy(false); }
   };
 
   const revoke = async (invitation) => {
-    if (!window.confirm(`Revoke the ${ROLE_LABELS[invitation.role] || invitation.role} invitation for ${invitation.email}?`)) return;
+    const accepted = await confirm({
+      title: 'Revoke this invitation?',
+      message: `The ${ROLE_LABELS[invitation.role] || invitation.role} invitation sent to ${invitation.email} will no longer be usable.`,
+      confirmLabel: 'Revoke invitation',
+      tone: 'danger',
+    });
+    if (!accepted || busy) return;
     setBusy(true); setNotice(''); setError('');
+    setProgressMessages(['Revoking invitation...', 'Updating access records...', 'Almost there...']);
     try {
       await revokePlatformInvitation(token, invitation.id);
       setInvitations((current) => current.map((item) => item.id === invitation.id ? { ...item, status: 'revoked' } : item));
@@ -99,5 +111,6 @@ export default function AdminPlatformInvitationsPanel() {
         </div>)}</div>
         : <div className="admin-platform-invites__empty">No invitations yet.</div>}
     </div>
+    <ModalProgressOverlay active={busy} messages={progressMessages} />
   </section>;
 }

@@ -1332,7 +1332,7 @@ POST   /admin/users/:userId/roles
 DELETE /admin/users/:userId/roles/:role
 ```
 
-Platform staff invitations (admin-only; migration `041_platform_staff_invitations.sql`):
+Platform staff invitations (admin-only; migrations `041_platform_staff_invitations.sql` and `042_platform_invitation_role_enum_cast.sql`):
 
 ```text
 GET    /admin/platform-invitations                 (paginated invitation history)
