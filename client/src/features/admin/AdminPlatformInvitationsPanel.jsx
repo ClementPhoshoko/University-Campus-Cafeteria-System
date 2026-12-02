@@ -1,10 +1,14 @@
 import { useCallback, useEffect, useState } from 'react';
-import { IconMail, IconPlus, IconRefresh, IconX } from '@tabler/icons-react';
+import { IconMail, IconRefresh, IconX } from '@tabler/icons-react';
 import { useAuth } from '../../hooks/useAuth.js';
 import { createPlatformInvitation, listPlatformInvitations, revokePlatformInvitation } from '../../services/adminApi.js';
-import AdminPlatformInvitationModal from './AdminPlatformInvitationModal.jsx';
+import AdminDropdown from '../../components/ui/AdminDropdown.jsx';
 
 const ROLE_LABELS = { support: 'Technical Support', auditor: 'System Auditor' };
+const ROLE_OPTIONS = [
+  { value: 'support', label: 'Technical Support' },
+  { value: 'auditor', label: 'System Auditor' },
+];
 const expiryDate = (value) => new Intl.DateTimeFormat('en-ZA', { dateStyle: 'medium', timeZone: 'Africa/Johannesburg' }).format(new Date(value));
 
 export default function AdminPlatformInvitationsPanel() {
@@ -15,7 +19,10 @@ export default function AdminPlatformInvitationsPanel() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
-  const [modalOpen, setModalOpen] = useState(false);
+  const [email, setEmail] = useState('');
+  const [role, setRole] = useState('support');
+  const pendingCount = invitations.filter((item) => item.status === 'pending').length;
+  const acceptedCount = invitations.filter((item) => item.status === 'accepted').length;
 
   const load = useCallback(async () => {
     if (!token) return;
@@ -29,14 +36,17 @@ export default function AdminPlatformInvitationsPanel() {
 
   useEffect(() => { load(); }, [load]);
 
-  const sendInvitation = async (payload) => {
-    setBusy(true); setNotice('');
+  const sendInvitation = async (event) => {
+    event.preventDefault();
+    if (!email.trim() || busy) return;
+    setBusy(true); setNotice(''); setError('');
     try {
-      const response = await createPlatformInvitation(token, payload);
+      const response = await createPlatformInvitation(token, { email: email.trim(), role });
       setInvitations((current) => [response.invitation, ...current.filter((item) => item.email !== response.invitation.email || item.role !== response.invitation.role || item.status !== 'pending')].slice(0, 20));
       setNotice(`Invitation sent to ${response.invitation.email}.`);
-      setModalOpen(false);
-    } finally { setBusy(false); }
+      setEmail(''); setFormOpen(false);
+    } catch (sendError) { setError(sendError.message || 'Could not send the invitation. Please try again.'); }
+    finally { setBusy(false); }
   };
 
   const revoke = async (invitation) => {
@@ -50,23 +60,44 @@ export default function AdminPlatformInvitationsPanel() {
     finally { setBusy(false); }
   };
 
-  return <section className="admin-platform-invites admin-card admin-card--full" aria-labelledby="admin-platform-invites-title">
-    <header className="admin-card__head">
-      <div><span className="admin-card__eyebrow">Identity &amp; access</span><h3 id="admin-platform-invites-title" className="admin-card__title">Platform staff invitations</h3><p className="admin-platform-invites__intro">Invite support and auditor staff by email. Access is granted only when the single-use link is accepted.</p></div>
-      <div className="admin-platform-invites__actions">
-        <button type="button" className="admin-action admin-action--ghost" onClick={load} disabled={loading || busy}><IconRefresh size={14} /> Refresh</button>
-        <button type="button" className="admin-action admin-action--approve" onClick={() => setModalOpen(true)}><IconPlus size={14} /> Invite staff</button>
+  return <section className="admin-platform-invites admin-card admin-card--full" aria-label="Platform invitations">
+    <header className="admin-platform-invites__head">
+      <div className="admin-platform-invites__head-copy">
+        <span className="admin-card__title">Support &amp; Auditor access</span>
+        <span className="admin-platform-invites__intro">Manage invitations for platform support and audit roles.</span>
+      </div>
+      <div className="admin-platform-invites__counters" aria-label="Invitation counts">
+        <span><strong>{pendingCount}</strong> pending</span>
+        <span><strong>{acceptedCount}</strong> accepted</span>
       </div>
     </header>
-    {notice && <p className="admin-platform-invites__notice" role="status">{notice}</p>}
-    {error && <p className="admin-platform-invites__error" role="alert">{error}</p>}
-    {loading ? <div className="admin-platform-invites__loading" role="status" aria-label="Loading invitations" aria-busy="true">{[0, 1, 2].map((key) => <div className="admin-platform-invites__skeleton" key={key}><span className="skeleton skeleton--text" /><span className="skeleton skeleton--text" /><span className="skeleton skeleton--text" /></div>)}</div>
-      : invitations.length ? <div className="admin-platform-invites__list">{invitations.map((invitation) => <div className="admin-platform-invites__row" key={invitation.id}>
-        <span className="admin-platform-invites__icon"><IconMail size={17} /></span>
-        <div className="admin-platform-invites__identity"><strong>{invitation.email}</strong><span>{ROLE_LABELS[invitation.role] || invitation.role} · {invitation.status}{invitation.status === 'pending' ? ` · Expires ${expiryDate(invitation.expires_at)} (SAST)` : ''}</span></div>
-        {invitation.status === 'pending' && <button type="button" className="admin-action admin-action--ghost-danger" disabled={busy} onClick={() => revoke(invitation)}><IconX size={14} /> Revoke</button>}
-      </div>)}</div>
-      : <div className="admin-platform-invites__empty">No platform staff invitations yet.</div>}
-    {modalOpen && <AdminPlatformInvitationModal onClose={() => !busy && setModalOpen(false)} onSubmit={sendInvitation} submitting={busy} />}
+    <form className="admin-platform-invites__form" onSubmit={sendInvitation}>
+      <div className="admin-platform-invites__form-body">
+        <div className="admin-platform-invites__fields">
+          <label className="admin-platform-invites__field"><span>Invitee email</span><input className="admin-input" type="email" autoComplete="email" required maxLength={254} placeholder="name@company.com" value={email} onChange={(event) => setEmail(event.target.value)} /></label>
+          <div className="admin-platform-invites__field"><AdminDropdown label="Platform role" options={ROLE_OPTIONS} value={role} onChange={setRole} /></div>
+        </div>
+        <p className="admin-platform-invite__note">The invitation expires after three South African business days. Admin and Finance access continue through the controlled provisioning process.</p>
+        <div className="admin-platform-invites__form-footer">
+          <button type="submit" className="admin-action admin-action--approve" disabled={busy || !email.trim()}>{busy ? 'Sending…' : 'Send invitation'}</button>
+        </div>
+      </div>
+    </form>
+
+    <div className="admin-platform-invites__list-section">
+      <header className="admin-platform-invites__list-head">
+        <h3 className="admin-platform-invites__list-title">Recent invitations</h3>
+        <button type="button" className="admin-action admin-action--ghost" onClick={load} disabled={loading || busy}><IconRefresh size={14} /> Refresh</button>
+      </header>
+      {notice && <p className="admin-platform-invites__notice" role="status">{notice}</p>}
+      {error && <p className="admin-platform-invites__error" role="alert">{error}</p>}
+      {loading ? <div className="admin-platform-invites__loading" role="status" aria-label="Loading invitations" aria-busy="true">{[0, 1, 2].map((key) => <div className="admin-platform-invites__skeleton" key={key}><span className="skeleton skeleton--text" /><span className="skeleton skeleton--text" /><span className="skeleton skeleton--text" /></div>)}</div>
+        : invitations.length ? <div className="admin-platform-invites__list">{invitations.map((invitation) => <div className="admin-platform-invites__row" key={invitation.id}>
+          <span className="admin-platform-invites__icon"><IconMail size={17} /></span>
+          <div className="admin-platform-invites__identity"><strong>{invitation.email}</strong><span>{ROLE_LABELS[invitation.role] || invitation.role} · {invitation.status}{invitation.status === 'pending' ? ` · Expires ${expiryDate(invitation.expires_at)} (SAST)` : ''}</span></div>
+          {invitation.status === 'pending' && <button type="button" className="admin-action admin-action--ghost-danger" disabled={busy} onClick={() => revoke(invitation)}><IconX size={14} /> Revoke</button>}
+        </div>)}</div>
+        : <div className="admin-platform-invites__empty">No invitations yet.</div>}
+    </div>
   </section>;
 }

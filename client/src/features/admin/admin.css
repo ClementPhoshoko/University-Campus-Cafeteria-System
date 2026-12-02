@@ -9699,25 +9699,185 @@ select.admin-input {
 }
 
 .admin-platform-invites {
-  margin-bottom: var(--space-4);
+  margin-bottom: 0;
 }
 
-.admin-platform-invites .admin-card__head {
-  align-items: flex-start;
+.admin-platform-invites-disclosure {
+  display: none;
 }
+
+.admin-platform-invites-disclosure.is-open {
+  display: block;
+  animation: admin-platform-invites-enter 220ms ease both;
+}
+
+@keyframes admin-platform-invites-enter {
+  from { opacity: 0; transform: translateY(-8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.admin-platform-invites-disclosure > .admin-platform-invites {
+  min-height: 0;
+  overflow: hidden;
+}
+
+.admin-platform-invites__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-5);
+}
+
+.admin-platform-invites__head-copy {
+  display: grid;
+  min-width: 0;
+  gap: 5px;
+}
+
+.admin-platform-invites__head-copy .admin-card__title { margin: 0; }
+
+.admin-platform-invites__counters {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.admin-platform-invites__counters span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--color-text-secondary);
+  font-size: .74rem;
+  white-space: nowrap;
+}
+
+.admin-platform-invites__counters strong {
+  display: grid;
+  min-width: 24px;
+  height: 24px;
+  place-items: center;
+  padding: 0 6px;
+  border-radius: 999px;
+  color: var(--color-text-primary);
+  background: var(--color-surface-subtle);
+  font-size: .72rem;
+  font-weight: var(--font-weight-semibold);
+}
+
+.admin-platform-invites__form {
+  margin: 0;
+}
+
+.admin-platform-invites__form-head { margin: 0; }
+
+.admin-platform-invites__toggle {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.admin-platform-invites__toggle-copy {
+  display: grid;
+  gap: 5px;
+}
+
+.admin-platform-invites__toggle-copy .admin-card__title { margin: 0; }
 
 .admin-platform-invites__intro {
   max-width: 62ch;
-  margin: 6px 0 0;
   color: var(--color-text-secondary);
   font-size: .8rem;
   line-height: 1.5;
 }
 
-.admin-platform-invites__actions {
-  display: flex;
+.admin-platform-invites__chevron {
   flex: 0 0 auto;
-  gap: var(--space-2);
+  color: var(--color-text-secondary);
+  transition: transform var(--transition-fast);
+}
+
+.admin-platform-invites__chevron--open { transform: rotate(180deg); }
+
+.admin-platform-invites__form-body {
+  padding: var(--space-4) 0 var(--space-2);
+  border-top: 1px solid var(--color-border-subtle);
+  margin-top: var(--space-4);
+}
+
+.admin-platform-invites__fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(210px, .48fr);
+  align-items: end;
+  gap: var(--space-4);
+}
+
+.admin-platform-invites__field {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.admin-platform-invites__field > span,
+.admin-platform-invites__field .admin-dropdown__label {
+  color: var(--color-text-secondary);
+  font-size: .75rem;
+  font-weight: var(--font-weight-semibold);
+}
+
+.admin-platform-invites__field .admin-input,
+.admin-platform-invites__field .admin-dropdown__trigger {
+  height: 44px;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-md);
+  background: var(--color-bg-default);
+}
+
+.admin-platform-invites__field .admin-input {
+  padding: 0 13px;
+}
+
+.admin-platform-invites__form-footer {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: var(--space-3);
+}
+
+.admin-platform-invites__form-footer .admin-action {
+  height: 36px;
+  justify-content: center;
+  gap: 6px;
+  padding: 0 var(--space-4);
+  border-radius: var(--radius-xs);
+  font-size: .8rem;
+  font-weight: var(--font-weight-medium);
+}
+
+.admin-platform-invites__list-section { padding-top: var(--space-3); }
+
+.admin-platform-invites__list-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-bottom: var(--space-2);
+}
+
+.admin-platform-invites__list-title {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: .72rem;
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: .04em;
+  text-transform: uppercase;
 }
 
 .admin-platform-invites__notice,
@@ -9784,9 +9944,11 @@ select.admin-input {
 .admin-platform-invite__note { margin: 12px 0 0; color: var(--color-text-secondary); font-size: .76rem; line-height: 1.5; }
 
 @media (max-width: 600px) {
-  .admin-platform-invites .admin-card__head { flex-direction: column; }
-  .admin-platform-invites__actions { width: 100%; }
-  .admin-platform-invites__actions button { flex: 1; justify-content: center; }
+  .admin-platform-invites__fields { grid-template-columns: minmax(0, 1fr); gap: var(--space-3); padding: var(--space-3); }
+  .admin-platform-invites__head { align-items: flex-start; flex-direction: column; }
+  .admin-platform-invites__counters { gap: var(--space-2); }
+  .admin-platform-invites__toggle { align-items: flex-start; }
+  .admin-platform-invites__list-head { align-items: flex-start; }
   .admin-platform-invites__row { align-items: flex-start; flex-wrap: wrap; }
   .admin-platform-invites__row .admin-action { margin-left: 48px; }
 }
@@ -9825,6 +9987,17 @@ select.admin-input {
   display: flex;
   align-items: center;
   gap: var(--space-3);
+}
+
+.admin-users-header__invite {
+  height: 36px;
+  justify-content: center;
+  gap: 6px;
+  padding: 0 var(--space-4);
+  border-radius: var(--radius-xs);
+  font-size: .8rem;
+  font-weight: var(--font-weight-medium);
+  white-space: nowrap;
 }
 
 .admin-users-kpis {
