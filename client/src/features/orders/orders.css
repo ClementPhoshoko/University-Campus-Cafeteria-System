@@ -1287,7 +1287,11 @@
 .my-support-page__detail > header { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; padding-bottom: 15px; border-bottom: 1px solid color-mix(in srgb, var(--color-border-subtle) 72%, transparent); }
 .my-support-page__detail header span { color: var(--color-text-secondary); font-size: .75rem; }
 .my-support-page__detail header h2 { margin: 5px 0 0; font-size: 1.15rem; }
-.my-support-timeline { display: grid; gap: 12px; padding: 18px 0; }
+.my-support-timeline { display: grid; gap: 12px; max-height: 240px; overflow-y: auto; overscroll-behavior: contain; padding: 18px var(--space-2) 18px 0; scrollbar-color: var(--color-border-subtle) transparent; scrollbar-width: thin; }
+.my-support-timeline::-webkit-scrollbar { width: 5px; }
+.my-support-timeline::-webkit-scrollbar-track { background: transparent; }
+.my-support-timeline::-webkit-scrollbar-thumb { border-radius: var(--radius-full); background: var(--color-border-subtle); }
+.my-support-timeline::-webkit-scrollbar-thumb:hover { background: var(--color-border-default); }
 .my-support-timeline article { justify-self: end; width: min(88%, 620px); padding: 12px 14px; border-radius: 13px 13px 3px 13px; background: color-mix(in srgb, var(--color-action-primary) 8%, var(--color-surface-default)); }
 .my-support-timeline article.is-support { justify-self: start; border-radius: 13px 13px 13px 3px; background: var(--color-surface-subtle); }
 .my-support-timeline small { color: var(--color-text-tertiary); font-size: .72rem; }
@@ -1343,3 +1347,28 @@
 @media (max-width: 768px) { .order-detail__grid { grid-template-columns: minmax(0,1fr); }.order-detail__sidebar { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); align-items: start; }.order-detail__sidebar > .order-support-card { grid-column: 1 / -1; }.order-detail__sidebar > .collection-code { height: 100%; box-sizing: border-box; } }
 @media (max-width: 520px) { .order-detail__sidebar { grid-template-columns: minmax(0,1fr); }.order-detail__sidebar > .order-support-card { grid-column: auto; } }
 @media (max-width: 760px) { .my-support-page__grid { grid-template-columns: minmax(0,1fr); }.my-support-page__header { align-items: flex-start; flex-direction: column; }.my-support-page--embedded .my-support-page__header { flex-direction: row; align-items: flex-end; } }
+
+.my-support-page--embedded { font-family: var(--font-primary); }
+.my-support-page--embedded .my-support-page__list,
+.my-support-page--embedded .my-support-page__detail { border: 0; border-radius: 0; background: transparent; box-shadow: none; }
+.my-support-page--embedded .my-support-page__header h1 {
+  margin: 0;
+  color: var(--color-text-primary);
+  font-family: var(--font-primary);
+  font-size: 1.35rem;
+  font-weight: var(--font-weight-semibold);
+  line-height: 1.1;
+  letter-spacing: -0.03em;
+}
+.my-support-page--embedded .my-support-page__header p {
+  font-family: var(--font-primary);
+  font-size: .84rem;
+  line-height: 1.5;
+}
+.my-support-page--embedded .my-support-page__list h2,
+.my-support-page--embedded .my-support-case strong,
+.my-support-page--embedded .my-support-timeline p,
+.my-support-page--embedded .my-support-reply textarea { font-family: var(--font-primary); }
+.my-support-page--embedded .my-support-case.is-active { border: 0; background: var(--color-surface-selected); box-shadow: none; }
+.my-support-page--embedded .my-support-reply textarea { border: 0; border-bottom: 1px solid var(--color-border-strong); border-radius: 0; background: transparent; }
+.my-support-page--embedded .my-support-reply textarea:focus { border-bottom-color: var(--color-border-focus); outline: 0; background: transparent; }

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { IconMessage, IconRefresh, IconSend, IconTicket } from '@tabler/icons-react';
 import PageContainer from '../../components/layout/PageContainer.jsx';
@@ -8,6 +8,9 @@ import './orders.css';
 
 const statusLabel = (status = '') => status.replaceAll('_', ' ').replace(/^./, (letter) => letter.toUpperCase());
 const dateLabel = (value) => value ? new Intl.DateTimeFormat('en-ZA', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value)) : '';
+const complaintWithEvents = (response) => response?.complaint
+  ? { ...response.complaint, events: response.events || [] }
+  : null;
 
 export default function MySupportCasesPage({ embedded = false }) {
   const { session } = useAuth();
@@ -21,6 +24,8 @@ export default function MySupportCasesPage({ embedded = false }) {
   const [detailLoading, setDetailLoading] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const timelineRef = useRef(null);
+  const scrollToLatestAfterReply = useRef(false);
   const activeCases = useMemo(() => cases.filter((item) => ['open', 'assigned', 'in_review'].includes(item.status)), [cases]);
   const recentCases = useMemo(() => cases.filter((item) => ['resolved', 'closed', 'rejected'].includes(item.status)), [cases]);
   const visibleCases = caseView === 'active' ? activeCases : recentCases;
@@ -28,24 +33,35 @@ export default function MySupportCasesPage({ embedded = false }) {
     if (visibleCases.length && !visibleCases.some((item) => item.id === selectedId)) setSelectedId(visibleCases[0].id);
     else if (!visibleCases.length && selectedId) setSelectedId('');
   }, [visibleCases, selectedId]);
-  const loadCases = useCallback(async () => {
+  const loadCases = useCallback(async ({ silent = false } = {}) => {
     if (!token) return;
-    setLoading(true); setError('');
+    if (!silent) setLoading(true);
+    setError('');
     try { const response = await listMyComplaints({ page: 1, limit: 50, token }); const rows = response.complaints || []; setCases(rows); setSelectedId((current) => rows.some((item) => item.id === current) ? current : rows[0]?.id || ''); }
     catch (loadError) { setError(loadError.message || 'Could not load your support cases.'); }
-    finally { setLoading(false); }
+    finally { if (!silent) setLoading(false); }
   }, [token]);
   useEffect(() => { loadCases(); }, [loadCases]);
   useEffect(() => {
+    if (!scrollToLatestAfterReply.current || !detail?.events) return;
+    scrollToLatestAfterReply.current = false;
+    const timeline = timelineRef.current;
+    if (!timeline) return;
+    timeline.scrollTo({
+      top: timeline.scrollHeight,
+      behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
+    });
+  }, [detail?.events]);
+  useEffect(() => {
     if (!token || !selectedId) { setDetail(null); return; }
     let active = true; setDetailLoading(true); setError('');
-    getMyComplaint(selectedId, { token }).then((response) => { if (active) setDetail(response.complaint || null); }).catch((loadError) => { if (active) setError(loadError.message || 'Could not load this case.'); }).finally(() => { if (active) setDetailLoading(false); });
+    getMyComplaint(selectedId, { token }).then((response) => { if (active) setDetail(complaintWithEvents(response)); }).catch((loadError) => { if (active) setError(loadError.message || 'Could not load this case.'); }).finally(() => { if (active) setDetailLoading(false); });
     return () => { active = false; };
   }, [token, selectedId]);
   const sendReply = async (event) => {
     event.preventDefault(); if (!token || !detail || !reply.trim() || busy) return;
     setBusy(true); setError('');
-    try { await replyToMyComplaint(detail.id, reply.trim(), { token }); setReply(''); const response = await getMyComplaint(detail.id, { token }); setDetail(response.complaint); await loadCases(); }
+    try { await replyToMyComplaint(detail.id, reply.trim(), { token }); setReply(''); const response = await getMyComplaint(detail.id, { token }); scrollToLatestAfterReply.current = true; setDetail(complaintWithEvents(response)); await loadCases({ silent: true }); }
     catch (sendError) { setError(sendError.message || 'Could not send your reply.'); }
     finally { setBusy(false); }
   };
@@ -60,7 +76,7 @@ export default function MySupportCasesPage({ embedded = false }) {
       <section className="my-support-page__detail" aria-busy={detailLoading}>
         {detailLoading ? <div className="my-support-detail-skeleton" role="status" aria-label="Loading case details"><i /><i /><i /><i /></div> : detail ? <>
           <header><div><span>Case {detail.id.slice(0, 8).toUpperCase()} · {detail.complaint_categories?.name || 'General support'}</span><h2>{detail.subject}</h2></div><em>{statusLabel(detail.status)}</em></header>
-          <div className="my-support-timeline"><article><small>You · {dateLabel(detail.created_at)}</small><p>{detail.description}</p></article>{(detail.events || []).filter((item) => item.event_type !== 'case_created').map((item) => <article key={item.id} className={item.actor_user_id === session?.user?.id ? '' : 'is-support'}><small>{item.actor_user_id === session?.user?.id ? 'You' : 'Support'} · {dateLabel(item.created_at)}</small><p>{item.body}</p></article>)}</div>
+          <div className="my-support-timeline" ref={timelineRef}><article><small>You · {dateLabel(detail.created_at)}</small><p>{detail.description}</p></article>{(detail.events || []).filter((item) => item.event_type !== 'case_created').map((item) => <article key={item.id} className={item.actor_user_id === session?.user?.id ? '' : 'is-support'}><small>{item.actor_user_id === session?.user?.id ? 'You' : 'Support'} · {dateLabel(item.created_at)}</small><p>{item.body}</p></article>)}</div>
           {!['closed', 'rejected'].includes(detail.status) && <form className="my-support-reply" onSubmit={sendReply}><label htmlFor="support-case-reply">Add a reply</label><textarea id="support-case-reply" value={reply} onChange={(event) => setReply(event.target.value)} rows={3} maxLength={4000} placeholder="Write a message to the support team…" /><button type="submit" className="orders-retry orders-retry--primary" disabled={busy || !reply.trim()}><IconSend size={15} />{busy ? 'Sending…' : 'Send reply'}</button></form>}
         </> : <div className="my-support-empty my-support-empty--detail"><IconMessage size={25} /><strong>Select a case</strong><span>Choose a case to view its conversation.</span></div>}
       </section>
