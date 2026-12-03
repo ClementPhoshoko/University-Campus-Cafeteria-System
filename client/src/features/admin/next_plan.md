@@ -48,7 +48,10 @@ The admin, finance, support, and auditor route policies are expressed in `client
 - [ ] Verify new-account registration, wrong-email rejection, expiry, reuse, revocation, direct URL access, and API role access end to end against the target Supabase project.
 - [x] Add dedicated route guards/workspace shells for support and auditor; route accepted invitees to the matching workspace.
 - [x] Apply migration `043_platform_staff_data_scope.sql` (confirmed by the user).
-- [ ] Verify support can read only assigned/authorized case context while auditors can read audit/security events without operational or admin mutation access.
+- [ ] Verify Support can read only assigned/authorized case context.
+- [x] Verify an invited Auditor can open the audit-log feed (confirmed by the user).
+- [x] Verify Auditor cannot read operational data (confirmed by the user).
+- [x] Verify Auditor cannot perform administrative mutations (confirmed by the user).
 - [ ] Verify direct URL access and API authorization for each role, including denied write requests.
 
 ### 2. Build support cases and connect complaints
@@ -96,7 +99,9 @@ MVP case design: extend `complaints` as the single case record; do not create a 
 - [x] Connect the auditor workspace to read-only audit-log summaries through a dedicated auditor-only API, with search, action filtering, and pagination.
 - [ ] Define and connect approved operational/report views using read-only data scopes.
 - [ ] Add further audit filters or exports only if the audit policy permits them; record export access where required.
-- [ ] Verify the auditor API and direct database access against the target database, including denial of operational reads and write actions.
+- [x] Confirm an invited Auditor can load the audit-log feed (confirmed by the user).
+- [x] Confirm Auditor access to operational data is denied (confirmed by the user).
+- [x] Confirm Auditor cannot perform administrative mutations (confirmed by the user).
 - [ ] Confirm auditor cannot access user/role mutation, vendor mutation, settings, announcements publishing, order intervention, or approval actions.
 - [ ] Review navigation, loading/empty/error states, responsive behavior, and keyboard/accessibility behavior across admin, finance, support, and auditor workspaces.
 - [ ] Update `README.md`, OpenAPI documentation, and role/access documentation so they describe only implemented endpoints and capabilities.
