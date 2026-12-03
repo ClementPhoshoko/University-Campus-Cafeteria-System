@@ -1356,18 +1356,27 @@ POST   /platform-invitations/:token/register       (create account and accept)
 POST   /platform-invitations/:token/accept         (signed-in account accepts)
 ```
 
-The single-use invitation link verifies the invited email and grants only the selected `support` or `auditor` role on acceptance. Admin/finance roles and vendor memberships are not grantable through this flow. Role-guarded Support and Auditor workspace shells are available. Apply migrations `043_platform_staff_data_scope.sql` and `044_support_case_timeline.sql` in order to restrict direct Supabase reads and enable the case event timeline. The Support case APIs are implemented; auditor-specific APIs remain in [the admin plan](client/src/features/admin/next_plan.md).
+The single-use invitation link verifies the invited email and grants only the selected `support` or `auditor` role on acceptance. Admin/finance roles and vendor memberships are not grantable through this flow. Role-guarded Support and Auditor workspace shells are available. Apply migrations `043_platform_staff_data_scope.sql` and `044_support_case_timeline.sql` in order to restrict direct Supabase reads and enable the case event timeline. Auditor operational reports use the service-role-only aggregate function in migration `045_auditor_operational_reports.sql`; apply it before loading Auditor → Operational reports.
+
+Auditor APIs (auditor role only):
+
+```text
+GET    /auditor/audit-logs
+GET    /auditor/operational-reports?range=30d
+GET    /auditor/operational-reports/export?report=orders&range=30d
+```
+
+These reports expose operational aggregates only. Individual orders, customer/payment details, revenue, and corporate finance details are excluded. Report exports are recorded in the audit log.
 
 Planned (dashboard/reports/configuration):
 
 ```text
 GET    /admin/dashboard
-GET    /admin/audit-logs
 GET    /admin/reports
 PATCH  /admin/configuration
 ```
 
-Corporate routes should live under a dedicated namespace such as `/corporate/...` to make permissions and documentation clear.
+The corporate report is live at `GET /corporate/report`. Admin/finance can download its audited CSV from `GET /corporate/report/export`; Admin → Reports keeps mock-data tabs non-exportable.
 
 ---
 

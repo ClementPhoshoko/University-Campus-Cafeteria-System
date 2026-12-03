@@ -83,6 +83,7 @@ is deleted.
 | `GET` | `/corporate/approvals/{orderId}` | Admin or finance | Any request review detail |
 | `POST` | `/corporate/approvals/{orderId}/decision` | Admin or finance | Approve/reject/amend current step |
 | `GET` | `/corporate/report` | Admin or finance | Live corporate report |
+| `GET` | `/corporate/report/export` | Admin or finance | Audited CSV export of the live corporate report |
 | `GET` | `/vendor/corporate` | Vendor manager | Vendor's server-paginated requests |
 | `GET` | `/vendor/corporate/{orderId}` | Vendor manager | Request detail |
 | `POST` | `/vendor/corporate/{orderId}/quote` | Vendor manager | Save draft quote |
@@ -115,6 +116,8 @@ logged and never fail the business action.
   delivery workspace. It is not shown to vendor staff.
 - **Admin → Reports → Corporate** and **Finance → Corporate report** (`/finance/report`) — live data
   from `/corporate/report`; the old corporate mock object is no longer used.
+  The Admin Reports export button downloads only the live Corporate report CSV;
+  mock-data report tabs are not exportable.
   Finance can access only the corporate report; the remaining admin reports stay
   behind the admin route guard.
 

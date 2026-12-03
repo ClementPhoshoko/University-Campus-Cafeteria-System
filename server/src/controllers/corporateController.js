@@ -5,6 +5,7 @@ import { buildPagination, parsePagination } from '../utils/pagination.js';
 import { isUuid } from '../validators/vendorValidators.js';
 import { generateOrderReference } from '../utils/orderReference.js';
 import { calculateServiceFee } from '../utils/feeCalculator.js';
+import { recordAuditExport } from '../utils/auditExport.js';
 import { dispatchNotification } from '../services/notificationService.js';
 import {
   notifyCorporateApprovers,
@@ -647,108 +648,158 @@ export async function confirmCorporateDelivery(req, res) {
   } catch (error) { return handleCorporateError(res, error); }
 }
 
+async function buildCorporateReport() {
+  const { data: orders, error } = await db().from('orders')
+    .select('id, vendor_id, total, status, created_at')
+    .eq('order_type', 'corporate')
+    .order('created_at', { ascending: false })
+    .limit(5000);
+  if (error) throw error;
+
+  const orderRows = orders || [];
+  const ids = orderRows.map((order) => order.id);
+  const vendorIds = [...new Set(orderRows.map((order) => order.vendor_id))];
+  const [corporateResult, vendorResult] = await Promise.all([
+    ids.length
+      ? db().from('corporate_orders').select('order_id, cost_centre, department, event_name, attendee_count, required_delivery_at').in('order_id', ids)
+      : { data: [], error: null },
+    vendorIds.length
+      ? db().from('vendors').select('id, name').in('id', vendorIds)
+      : { data: [], error: null },
+  ]);
+  if (corporateResult.error) throw corporateResult.error;
+  if (vendorResult.error) throw vendorResult.error;
+
+  const corporateRows = corporateResult.data || [];
+  const corporateById = new Map(corporateRows.map((row) => [row.order_id, row]));
+  const departmentByCode = new Map();
+  for (const row of corporateRows) {
+    if (row.cost_centre && row.department && !departmentByCode.has(row.cost_centre)) {
+      departmentByCode.set(row.cost_centre, row.department);
+    }
+  }
+  const vendorById = new Map((vendorResult.data || []).map((vendor) => [vendor.id, vendor.name]));
+  const excluded = new Set(['rejected', 'cancelled', 'refunded']);
+  const billable = orderRows.filter((order) => !excluded.has(order.status));
+
+  const sum = (rows) => rows.reduce((total, row) => total + Number(row.total || 0), 0);
+  const now = Date.now();
+  const monthStart = new Date();
+  monthStart.setDate(1);
+  monthStart.setHours(0, 0, 0, 0);
+  const previousMonthStart = new Date(monthStart);
+  previousMonthStart.setMonth(previousMonthStart.getMonth() - 1);
+  const currentRevenue = sum(billable.filter((order) => new Date(order.created_at).getTime() >= monthStart.getTime()));
+  const previousRevenue = sum(billable.filter((order) => {
+    const time = new Date(order.created_at).getTime();
+    return time >= previousMonthStart.getTime() && time < monthStart.getTime();
+  }));
+  const growth = previousRevenue > 0
+    ? `${(((currentRevenue - previousRevenue) / previousRevenue) * 100).toFixed(1)}%`
+    : (currentRevenue > 0 ? 'new' : '0%');
+
+  const groupBy = (keyFn, nameFn) => {
+    const groups = new Map();
+    for (const order of billable) {
+      const key = keyFn(order) || 'Unassigned';
+      const current = groups.get(key) || { orders: 0, revenue: 0 };
+      current.orders += 1;
+      current.revenue += Number(order.total || 0);
+      groups.set(key, current);
+    }
+    return [...groups.entries()]
+      .map(([key, value]) => ({ key, name: nameFn(key), ...value }))
+      .sort((a, b) => b.revenue - a.revenue);
+  };
+
+  const costCentres = groupBy(
+    (order) => corporateById.get(order.id)?.cost_centre,
+    (code) => code === 'Unassigned' ? 'Unassigned' : (departmentByCode.get(code) || code),
+  ).slice(0, 5).map(({ key, name, ...rest }) => ({ code: key, name, ...rest }));
+  const vendorsByRevenue = groupBy(
+    (order) => vendorById.get(order.vendor_id) || 'Unknown vendor',
+    (name) => name,
+  ).slice(0, 5).map(({ name, ...rest }) => ({ vendor: name, ...rest }));
+
+  const upcoming = orderRows
+    .map((order) => ({ order, corporate: corporateById.get(order.id) }))
+    .filter(({ order, corporate }) => corporate
+      && corporate.required_delivery_at
+      && new Date(corporate.required_delivery_at).getTime() >= now
+      && !['completed', 'rejected', 'cancelled', 'refunded'].includes(order.status))
+    .sort((a, b) => new Date(a.corporate.required_delivery_at) - new Date(b.corporate.required_delivery_at))
+    .slice(0, 5)
+    .map(({ order, corporate }) => ({
+      id: order.id,
+      event: corporate.event_name,
+      when: corporate.required_delivery_at,
+      attendees: corporate.attendee_count,
+      vendor: vendorById.get(order.vendor_id) || 'Unknown vendor',
+      costCentre: corporate.cost_centre || '—',
+    }));
+
+  const revenue = sum(billable);
+  return {
+    summary: {
+      orders: billable.length,
+      revenue,
+      avgOrder: billable.length ? Math.round((revenue / billable.length) * 100) / 100 : 0,
+      growth,
+    },
+    byCostCentre: costCentres,
+    byVendor: vendorsByRevenue,
+    upcoming,
+  };
+}
+
+function csvCell(value) {
+  let text = value == null ? '' : String(value);
+  if (/^[\s]*[=+\-@]/.test(text)) text = `'${text}`;
+  return /[",\r\n]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
+}
+
+export function buildCorporateReportCsv(report) {
+  const headers = ['Section', 'Name', 'Orders', 'Revenue (ZAR)', 'Share (%)', 'Delivery time', 'Attendees', 'Vendor', 'Cost centre'];
+  const summary = report.summary || {};
+  const totalRevenue = Number(summary.revenue) || 0;
+  const rows = [
+    ['Summary', 'Orders', summary.orders],
+    ['Summary', 'Revenue', summary.revenue],
+    ['Summary', 'Average order', summary.avgOrder],
+    ['Summary', 'Growth', summary.growth],
+    ...(report.byCostCentre || []).map((row) => [
+      'Cost centre', row.name, row.orders, row.revenue,
+      totalRevenue ? Math.round((Number(row.revenue) / totalRevenue) * 100) : 0,
+      '', '', '', row.code,
+    ]),
+    ...(report.byVendor || []).map((row) => ['Vendor', row.vendor, row.orders, row.revenue]),
+    ...(report.upcoming || []).map((row) => [
+      'Upcoming event', row.event, '', '', '', row.when, row.attendees, row.vendor, row.costCentre,
+    ]),
+  ];
+  return `\uFEFF${[headers, ...rows].map((row) => row.map(csvCell).join(',')).join('\r\n')}\r\n`;
+}
+
 export async function getCorporateReport(req, res) {
   try {
-    const { data: orders, error } = await db().from('orders')
-      .select('id, vendor_id, total, status, created_at')
-      .eq('order_type', 'corporate')
-      .order('created_at', { ascending: false })
-      .limit(5000);
-    if (error) throw error;
+    const report = await buildCorporateReport();
+    return respond(req, res, { success: true, report }, { cacheControl: 'private, no-store' });
+  } catch (error) { return handleCorporateError(res, error); }
+}
 
-    const orderRows = orders || [];
-    const ids = orderRows.map((order) => order.id);
-    const vendorIds = [...new Set(orderRows.map((order) => order.vendor_id))];
-    const [{ data: corporateRows }, { data: vendors }] = await Promise.all([
-      ids.length
-        ? db().from('corporate_orders').select('order_id, cost_centre, department, event_name, attendee_count, required_delivery_at').in('order_id', ids)
-        : { data: [] },
-      vendorIds.length
-        ? db().from('vendors').select('id, name').in('id', vendorIds)
-        : { data: [] },
-    ]);
+export async function exportCorporateReport(req, res) {
+  try {
+    const report = await buildCorporateReport();
+    const csv = buildCorporateReportCsv(report);
+    await recordAuditExport(req, {
+      tableName: 'public.orders',
+      recordKey: 'corporate-report',
+      reason: 'Corporate catering report export',
+    });
 
-    const corporateById = new Map((corporateRows || []).map((row) => [row.order_id, row]));
-    const departmentByCode = new Map();
-    for (const row of corporateRows || []) {
-      if (row.cost_centre && row.department && !departmentByCode.has(row.cost_centre)) {
-        departmentByCode.set(row.cost_centre, row.department);
-      }
-    }
-    const vendorById = new Map((vendors || []).map((vendor) => [vendor.id, vendor.name]));
-    const excluded = new Set(['rejected', 'cancelled', 'refunded']);
-    const billable = orderRows.filter((order) => !excluded.has(order.status));
-
-    const sum = (rows) => rows.reduce((total, row) => total + Number(row.total || 0), 0);
-    const now = Date.now();
-    const monthStart = new Date();
-    monthStart.setDate(1);
-    monthStart.setHours(0, 0, 0, 0);
-    const previousMonthStart = new Date(monthStart);
-    previousMonthStart.setMonth(previousMonthStart.getMonth() - 1);
-    const currentRevenue = sum(billable.filter((order) => new Date(order.created_at).getTime() >= monthStart.getTime()));
-    const previousRevenue = sum(billable.filter((order) => {
-      const time = new Date(order.created_at).getTime();
-      return time >= previousMonthStart.getTime() && time < monthStart.getTime();
-    }));
-    const growth = previousRevenue > 0
-      ? `${(((currentRevenue - previousRevenue) / previousRevenue) * 100).toFixed(1)}%`
-      : (currentRevenue > 0 ? 'new' : '0%');
-
-    const groupBy = (keyFn, nameFn) => {
-      const groups = new Map();
-      for (const order of billable) {
-        const key = keyFn(order) || 'Unassigned';
-        const current = groups.get(key) || { orders: 0, revenue: 0 };
-        current.orders += 1;
-        current.revenue += Number(order.total || 0);
-        groups.set(key, current);
-      }
-      return [...groups.entries()]
-        .map(([key, value]) => ({ key, name: nameFn(key), ...value }))
-        .sort((a, b) => b.revenue - a.revenue);
-    };
-
-    const costCentres = groupBy(
-      (order) => corporateById.get(order.id)?.cost_centre,
-      (code) => code === 'Unassigned' ? 'Unassigned' : (departmentByCode.get(code) || code),
-    ).slice(0, 5).map(({ key, name, ...rest }) => ({ code: key, name, ...rest }));
-    const vendorsByRevenue = groupBy(
-      (order) => vendorById.get(order.vendor_id) || 'Unknown vendor',
-      (name) => name,
-    ).slice(0, 5).map(({ name, ...rest }) => ({ vendor: name, ...rest }));
-
-    const upcoming = orderRows
-      .map((order) => ({ order, corporate: corporateById.get(order.id) }))
-      .filter(({ order, corporate }) => corporate
-        && corporate.required_delivery_at
-        && new Date(corporate.required_delivery_at).getTime() >= now
-        && !['completed', 'rejected', 'cancelled', 'refunded'].includes(order.status))
-      .sort((a, b) => new Date(a.corporate.required_delivery_at) - new Date(b.corporate.required_delivery_at))
-      .slice(0, 5)
-      .map(({ order, corporate }) => ({
-        id: order.id,
-        event: corporate.event_name,
-        when: corporate.required_delivery_at,
-        attendees: corporate.attendee_count,
-        vendor: vendorById.get(order.vendor_id) || 'Unknown vendor',
-        costCentre: corporate.cost_centre || '—',
-      }));
-
-    const revenue = sum(billable);
-    return respond(req, res, {
-      success: true,
-      report: {
-        summary: {
-          orders: billable.length,
-          revenue,
-          avgOrder: billable.length ? Math.round((revenue / billable.length) * 100) / 100 : 0,
-          growth,
-        },
-        byCostCentre: costCentres,
-        byVendor: vendorsByRevenue,
-        upcoming,
-      },
-    }, { cacheControl: 'private, no-store' });
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader('Content-Disposition', `attachment; filename="corporate-report-${new Date().toISOString().slice(0, 10)}.csv"`);
+    res.setHeader('Cache-Control', 'private, no-store');
+    return res.status(200).send(csv);
   } catch (error) { return handleCorporateError(res, error); }
 }

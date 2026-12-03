@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { toAuditorAuditLog } from '../src/controllers/auditController.js';
+import { buildAuditorReportCsv } from '../src/controllers/auditorReportsController.js';
 
 test('auditor audit event summaries omit change values and network identifiers', () => {
   const result = toAuditorAuditLog({
@@ -42,4 +43,22 @@ test('auditor audit feed is a separate GET route guarded by auditor role', async
   const routes = await readFile(new URL('../src/routes/adminAuditRoutes.js', import.meta.url), 'utf8');
   assert.match(routes, /router\.get\('\/auditor\/audit-logs', authenticate, requireRole\('auditor'\), listAuditorAuditLogs\)/);
   assert.match(routes, /router\.get\('\/admin\/audit-logs', listAuditLogs\)/);
+});
+
+test('auditor CSV exports contain only approved aggregate fields and escape formulas', () => {
+  const csv = buildAuditorReportCsv('orders', {
+    orderSummary: { total: 3, completed: 2, revenue: 900, customerDetails: 'private' },
+    orderStatuses: [{ status: '=HYPERLINK("https://example.test")', count: 1 }],
+    ordersByDay: [{ date: '2026-06-01', orders: 3, customerId: 'private-id' }],
+  });
+
+  assert.match(csv, /Summary,total,3/);
+  assert.match(csv, /'=HYPERLINK/);
+  assert.doesNotMatch(csv, /revenue|customerDetails|private-id/);
+});
+
+test('auditor operational report and CSV routes require the auditor role', async () => {
+  const routes = await readFile(new URL('../src/routes/adminAuditRoutes.js', import.meta.url), 'utf8');
+  assert.match(routes, /router\.get\('\/auditor\/operational-reports', authenticate, requireRole\('auditor'\), getAuditorOperationalReport\)/);
+  assert.match(routes, /router\.get\('\/auditor\/operational-reports\/export', authenticate, requireRole\('auditor'\), exportAuditorOperationalReport\)/);
 });

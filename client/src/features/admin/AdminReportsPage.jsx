@@ -42,7 +42,8 @@ import {
 import Skeleton from '../../components/ui/Skeleton.jsx';
 import SkeletonTable from '../../components/ui/SkeletonTable.jsx';
 import { useAuth } from '../../hooks/useAuth.js';
-import { getCorporateReport } from '../../services/corporateApi.js';
+import { exportCorporateReport, getCorporateReport } from '../../services/corporateApi.js';
+import { downloadCsvFile } from '../../utils/downloadCsv.js';
 import {
   REPORT_TYPES,
   REPORT_RANGES,
@@ -869,8 +870,24 @@ export function CorporateReport({ approvalPath = '/admin/corporate-approvals' } 
 export default function AdminReportsPage() {
   const [tab, setTab] = useState('sales');
   const [range, setRange] = useState('30d');
+  const [exporting, setExporting] = useState(false);
+  const [exportError, setExportError] = useState('');
+  const { session } = useAuth();
 
   const currentReport = REPORT_TYPES.find((r) => r.id === tab);
+  const exportLiveCorporateReport = async () => {
+    if (tab !== 'corporate' || !session?.access_token || exporting) return;
+    setExporting(true);
+    setExportError('');
+    try {
+      const csv = await exportCorporateReport({ token: session.access_token });
+      downloadCsvFile(csv, `corporate-report-${new Date().toISOString().slice(0, 10)}.csv`);
+    } catch (error) {
+      setExportError(error.message || 'Could not export the corporate report.');
+    } finally {
+      setExporting(false);
+    }
+  };
 
   const renderReport = () => {
     switch (tab) {
@@ -901,12 +918,25 @@ export default function AdminReportsPage() {
             <IconPrinter size={13} stroke={2} />
             Print PDF
           </button>
-          <button type="button" className="admin-action admin-action--approve">
+          <button
+            type="button"
+            className="admin-action admin-action--approve admin-reports__export-button"
+            onClick={exportLiveCorporateReport}
+            disabled={tab !== 'corporate' || exporting}
+            aria-describedby="admin-report-export-help"
+          >
             <IconDownload size={13} stroke={2} />
-            Export
+            {exporting ? 'Exporting…' : 'Export'}
           </button>
         </div>
       </header>
+
+      <p className="admin-reports__export-help" id="admin-report-export-help">
+        {tab === 'corporate'
+          ? 'Exports the live corporate report and records the export in the audit log. This report is not date-filtered.'
+          : 'CSV export is available only for the live Corporate report; the other report tabs use mock data.'}
+      </p>
+      {exportError && <p className="admin-reports__export-error" role="alert">{exportError}</p>}
 
       <div className="admin-vendors__tabs" role="tablist">
         {REPORT_TYPES.map((t) => {
@@ -928,27 +958,29 @@ export default function AdminReportsPage() {
       </div>
 
       <div className="admin-reports__controls">
-        <div className="admin-reports__filters">
-          <div className="admin-reports__filter-label">
-            <IconCalendar size={14} stroke={1.8} />
-            Range
+        {tab !== 'corporate' && (
+          <div className="admin-reports__filters">
+            <div className="admin-reports__filter-label">
+              <IconCalendar size={14} stroke={1.8} />
+              Range
+            </div>
+            <div className="admin-vendors__chips" role="group" aria-label="Date range">
+              {REPORT_RANGES.map((r) => (
+                <button
+                  key={r.id}
+                  type="button"
+                  className={`admin-vendors__chip${range === r.id ? ' admin-vendors__chip--active' : ''}`}
+                  onClick={() => setRange(r.id)}
+                >
+                  {r.label}
+                </button>
+              ))}
+            </div>
           </div>
-          <div className="admin-vendors__chips" role="group" aria-label="Date range">
-            {REPORT_RANGES.map((r) => (
-              <button
-                key={r.id}
-                type="button"
-                className={`admin-vendors__chip${range === r.id ? ' admin-vendors__chip--active' : ''}`}
-                onClick={() => setRange(r.id)}
-              >
-                {r.label}
-              </button>
-            ))}
-          </div>
-        </div>
+        )}
         <div className="admin-reports__active-name">
           <IconFileAnalytics size={14} stroke={1.8} />
-          {currentReport?.label} · {REPORT_RANGES.find((r) => r.id === range).label}
+          {tab === 'corporate' ? 'Corporate · Live report' : `${currentReport?.label} · ${REPORT_RANGES.find((r) => r.id === range).label}`}
         </div>
       </div>
 

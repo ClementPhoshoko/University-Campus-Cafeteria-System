@@ -7,6 +7,7 @@ import {
   confirmCorporateDelivery,
   createCorporateRequest,
   decideCorporateApproval,
+  exportCorporateReport,
   getCorporateReport,
   getCorporateRequestForApproval,
   getMyCorporateRequest,
@@ -33,6 +34,7 @@ corporateRouter.post('/corporate/quotes/:quoteId/reject', canRequest, rejectCorp
 
 // Keep the literal report/pending paths before the parameterised approval path.
 corporateRouter.get('/corporate/report', canApprove, getCorporateReport);
+corporateRouter.get('/corporate/report/export', canApprove, exportCorporateReport);
 corporateRouter.get('/corporate/approvals/pending', canApprove, listPendingCorporateRequests);
 corporateRouter.get('/corporate/approvals/:orderId', canApprove, getCorporateRequestForApproval);
 corporateRouter.post('/corporate/approvals/:orderId/decision', canApprove, decideCorporateApproval);

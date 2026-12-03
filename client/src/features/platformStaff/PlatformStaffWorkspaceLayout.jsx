@@ -1,5 +1,5 @@
 import { NavLink, Outlet } from 'react-router-dom';
-import { IconFileSearch, IconHeadset, IconShieldCheck } from '@tabler/icons-react';
+import { IconChartBar, IconFileSearch, IconHeadset, IconShieldCheck } from '@tabler/icons-react';
 import PageContainer from '../../components/layout/PageContainer.jsx';
 import './platform-staff-workspace.css';
 
@@ -9,7 +9,7 @@ const WORKSPACES = {
     title: 'Support workspace',
     description: 'Customer care and case handling',
     path: '/support',
-    navLabel: 'Support desk',
+    navItems: [{ path: '/support', label: 'Support desk', Icon: IconHeadset }],
     Icon: IconHeadset,
   },
   auditor: {
@@ -17,7 +17,10 @@ const WORKSPACES = {
     title: 'Audit workspace',
     description: 'Read-only platform review',
     path: '/audit',
-    navLabel: 'Audit overview',
+    navItems: [
+      { path: '/audit', label: 'Audit overview', Icon: IconFileSearch },
+      { path: '/audit/reports', label: 'Operational reports', Icon: IconChartBar },
+    ],
     Icon: IconFileSearch,
   },
 };
@@ -38,10 +41,15 @@ export default function PlatformStaffWorkspaceLayout({ role }) {
             </span>
           </div>
           <nav className="platform-staff__nav" aria-label={`${workspace.label} workspace navigation`}>
-            <NavLink to={workspace.path} end className={({ isActive }) => `platform-staff__link${isActive ? ' is-active' : ''}`}>
-              <WorkspaceIcon size={18} stroke={1.8} />
-              <span>{workspace.navLabel}</span>
-            </NavLink>
+            {(workspace.navItems || [{ path: workspace.path, label: workspace.label, Icon: WorkspaceIcon }]).map((item) => {
+              const LinkIcon = item.Icon;
+              return (
+                <NavLink key={item.path} to={item.path} end className={({ isActive }) => `platform-staff__link${isActive ? ' is-active' : ''}`}>
+                  <LinkIcon size={18} stroke={1.8} />
+                  <span>{item.label}</span>
+                </NavLink>
+              );
+            })}
           </nav>
           <span className="platform-staff__role">{workspace.label}</span>
         </aside>

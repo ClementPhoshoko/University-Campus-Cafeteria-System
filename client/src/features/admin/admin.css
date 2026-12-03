@@ -1395,6 +1395,23 @@
   background: rgba(34, 165, 89, 0.05);
 }
 
+.admin-reports__export-button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.admin-reports__export-help,
+.admin-reports__export-error {
+  margin: 0 0 var(--space-3);
+  color: var(--color-text-tertiary);
+  font-size: 0.72rem;
+  line-height: 1.5;
+}
+
+.admin-reports__export-error {
+  color: var(--color-status-error);
+}
+
 .admin-action--approve:hover {
   background: var(--success-500);
   color: white;

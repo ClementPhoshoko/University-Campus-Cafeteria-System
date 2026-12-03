@@ -95,3 +95,11 @@ export function getCorporateReport({ token, signal } = {}) {
     cache: 'no-store',
   });
 }
+
+export function exportCorporateReport({ token, signal } = {}) {
+  return apiRequest('/corporate/report/export', {
+    token,
+    signal,
+    cache: 'no-store',
+  });
+}

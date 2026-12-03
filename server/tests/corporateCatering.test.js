@@ -1,9 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import corporateRoutes from '../src/routes/corporateRoutes.js';
 import {
   APPROVAL_DECISIONS,
   CORPORATE_REQUEST_ROLES,
+  buildCorporateReportCsv,
   handleCorporateError,
   validateCorporateRequest,
 } from '../src/controllers/corporateController.js';
@@ -49,6 +51,7 @@ test('corporate routes are registered with requester and approver namespaces', (
     '/corporate/quotes/:quoteId/accept',
     '/corporate/quotes/:quoteId/reject',
     '/corporate/report',
+    '/corporate/report/export',
     '/corporate/approvals/pending',
     '/corporate/approvals/:orderId',
     '/corporate/approvals/:orderId/decision',
@@ -61,7 +64,36 @@ test('corporate routes are registered with requester and approver namespaces', (
   assert.ok(routes.some((route) => route.path === '/corporate/quotes/:quoteId/reject' && route.methods.post));
   assert.ok(routes.some((route) => route.path === '/corporate/requests/:orderId/confirm-delivery' && route.methods.post));
   assert.ok(routes.some((route) => route.path === '/corporate/report' && route.methods.get));
+  assert.ok(routes.some((route) => route.path === '/corporate/report/export' && route.methods.get));
   assert.ok(routes.some((route) => route.path === '/corporate/approvals/:orderId/decision' && route.methods.post));
+});
+
+test('corporate report CSV is aggregate-only and neutralizes spreadsheet formulas', () => {
+  const csv = buildCorporateReportCsv({
+    summary: { orders: 2, revenue: 150, avgOrder: 75, growth: '5%' },
+    byCostCentre: [{ name: '=HYPERLINK("https://example.test")', code: '@SUM(A1:A2)', orders: 2, revenue: 150 }],
+    byVendor: [{ vendor: '+Vendor', orders: 2, revenue: 150 }],
+    upcoming: [{
+      event: '-Event',
+      when: '2026-06-02T09:30:00.000Z',
+      attendees: 12,
+      vendor: 'Vendor',
+      costCentre: 'FIN-220',
+      id: 'private-order-id',
+      customer: 'Private Customer',
+    }],
+  });
+
+  assert.match(csv, /'=HYPERLINK/);
+  assert.match(csv, /'@SUM/);
+  assert.match(csv, /'\+Vendor/);
+  assert.match(csv, /'-Event/);
+  assert.doesNotMatch(csv, /private-order-id|Private Customer/);
+});
+
+test('corporate report CSV export route is restricted to admin and finance', async () => {
+  const routes = await readFile(new URL('../src/routes/corporateRoutes.js', import.meta.url), 'utf8');
+  assert.match(routes, /corporateRouter\.get\('\/corporate\/report\/export', canApprove, exportCorporateReport\)/);
 });
 
 test('corporate request roles and approval decisions are explicit', () => {
