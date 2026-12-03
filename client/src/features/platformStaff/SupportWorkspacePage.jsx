@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { IconCheck, IconClock, IconMessage, IconRefresh, IconSend, IconTicket } from '@tabler/icons-react';
 import { useAuth } from '../../hooks/useAuth.js';
 import { addSupportCaseEvent, claimSupportCase, getSupportCase, listSupportCases, updateSupportCaseStatus } from '../../services/supportCaseApi.js';
@@ -6,6 +6,9 @@ import { addSupportCaseEvent, claimSupportCase, getSupportCase, listSupportCases
 const STATUS_LABELS = { open: 'Open', assigned: 'Assigned', in_review: 'In review', resolved: 'Resolved', closed: 'Closed', rejected: 'Rejected' };
 const PRIORITY_LABELS = { low: 'Low', normal: 'Normal', high: 'High', urgent: 'Urgent' };
 const formatDate = (value) => value ? new Intl.DateTimeFormat('en-ZA', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value)) : '—';
+const caseWithEvents = (response) => response?.complaint
+  ? { ...response.complaint, events: response.events || [] }
+  : null;
 
 function CaseSkeleton() {
   return <div className="support-case-skeleton" role="status" aria-label="Loading support cases" aria-busy="true">
@@ -34,10 +37,12 @@ export default function SupportWorkspacePage() {
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const timelineRef = useRef(null);
+  const dockTimelineToLatest = useRef(false);
 
-  const loadCases = useCallback(async () => {
+  const loadCases = useCallback(async ({ silent = false } = {}) => {
     if (!token) return;
-    setListLoading(true);
+    if (!silent) setListLoading(true);
     try {
       const response = await listSupportCases({ page: 1, limit: 50, token });
       const nextCases = response.cases || [];
@@ -45,28 +50,42 @@ export default function SupportWorkspacePage() {
       setSelectedId((current) => nextCases.some((item) => item.id === current) ? current : nextCases[0]?.id || '');
     } catch (loadError) {
       setError(loadError.message || 'Could not load support cases.');
-    } finally { setListLoading(false); }
+    } finally { if (!silent) setListLoading(false); }
   }, [token]);
 
   useEffect(() => { loadCases(); }, [loadCases]);
 
   const selectedCase = useMemo(() => cases.find((item) => item.id === selectedId) || null, [cases, selectedId]);
 
-  const loadDetail = useCallback(async () => {
+  const loadDetail = useCallback(async ({ silent = false } = {}) => {
     if (!token || !selectedId || selectedCase?.claimable) { setDetail(null); return; }
-    setDetailLoading(true);
+    if (!silent) setDetailLoading(true);
     setError('');
     try {
       const response = await getSupportCase(selectedId, { token });
-      setDetail(response.complaint || null);
-      setCases((current) => current.map((item) => item.id === selectedId ? { ...item, ...response.complaint } : item));
+      const caseDetail = caseWithEvents(response);
+      setDetail(caseDetail);
+      if (caseDetail) {
+        dockTimelineToLatest.current = true;
+        setCases((current) => current.map((item) => item.id === selectedId ? { ...item, ...caseDetail } : item));
+      }
     } catch (loadError) {
       setError(loadError.message || 'Could not load this case.');
       setDetail(null);
-    } finally { setDetailLoading(false); }
+    } finally { if (!silent) setDetailLoading(false); }
   }, [token, selectedId, selectedCase?.claimable]);
 
   useEffect(() => { loadDetail(); }, [loadDetail]);
+  useEffect(() => {
+    if (!dockTimelineToLatest.current || !detail?.events) return;
+    dockTimelineToLatest.current = false;
+    const timeline = timelineRef.current;
+    if (!timeline) return;
+    timeline.scrollTo({
+      top: timeline.scrollHeight,
+      behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
+    });
+  }, [detail?.events]);
 
   const claimSelected = async () => {
     if (!token || !selectedCase?.claimable || busy) return;
@@ -87,7 +106,10 @@ export default function SupportWorkspacePage() {
       await addSupportCaseEvent(detail.id, { event_type: eventType, body: message.trim() }, { token });
       setMessage('');
       setNotice(eventType === 'reply' ? 'Reply sent to the customer.' : 'Internal note added.');
-      await Promise.all([loadDetail(), loadCases()]);
+      await Promise.all([
+        loadDetail({ silent: true }),
+        loadCases({ silent: true }),
+      ]);
     } catch (submitError) { setError(submitError.message || 'Could not save your update.'); }
     finally { setBusy(false); }
   };
@@ -98,7 +120,10 @@ export default function SupportWorkspacePage() {
     try {
       await updateSupportCaseStatus(detail.id, status, { token });
       setNotice(status === 'resolved' ? 'Case marked as resolved.' : 'Case moved back to review.');
-      await Promise.all([loadDetail(), loadCases()]);
+      await Promise.all([
+        loadDetail({ silent: true }),
+        loadCases({ silent: true }),
+      ]);
     } catch (statusError) { setError(statusError.message || 'Could not update case status.'); }
     finally { setBusy(false); }
   };
@@ -141,7 +166,7 @@ export default function SupportWorkspacePage() {
                 {detail.order && <div><span>Order</span><strong>#{detail.order.order_number} · {detail.order.vendor?.name || 'Vendor'}</strong></div>}
               </div>
               {detail.order && <div className="support-desk__order-items"><strong>Linked order</strong><span>{detail.order.status.replaceAll('_', ' ')} · R {Number(detail.order.total || 0).toFixed(2)}</span><ul>{detail.order.items.map((item) => <li key={item.id}>{item.quantity} × {item.item_name_snapshot}</li>)}</ul></div>}
-              <div className="support-desk__timeline" aria-label="Case conversation and notes">
+              <div className="support-desk__timeline" aria-label="Case conversation and notes" ref={timelineRef}>
                 <article className="support-desk__event support-desk__event--public"><div><strong>Customer</strong><time>{formatDate(detail.created_at)}</time></div><p>{detail.description}</p></article>
                 {(detail.events || []).filter((item) => item.event_type !== 'case_created').map((item) => <article className={`support-desk__event${item.visibility === 'internal' ? ' support-desk__event--internal' : ' support-desk__event--public'}`} key={item.id}><div><strong>{item.visibility === 'internal' ? 'Internal note' : item.actor_user_id === session?.user?.id ? 'You' : 'Customer'}</strong><time>{formatDate(item.created_at)}</time></div><p>{item.body}</p></article>)}
               </div>

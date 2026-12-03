@@ -25,7 +25,7 @@ export default function MySupportCasesPage({ embedded = false }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const timelineRef = useRef(null);
-  const scrollToLatestAfterReply = useRef(false);
+  const dockTimelineToLatest = useRef(false);
   const activeCases = useMemo(() => cases.filter((item) => ['open', 'assigned', 'in_review'].includes(item.status)), [cases]);
   const recentCases = useMemo(() => cases.filter((item) => ['resolved', 'closed', 'rejected'].includes(item.status)), [cases]);
   const visibleCases = caseView === 'active' ? activeCases : recentCases;
@@ -43,8 +43,8 @@ export default function MySupportCasesPage({ embedded = false }) {
   }, [token]);
   useEffect(() => { loadCases(); }, [loadCases]);
   useEffect(() => {
-    if (!scrollToLatestAfterReply.current || !detail?.events) return;
-    scrollToLatestAfterReply.current = false;
+    if (!dockTimelineToLatest.current || !detail?.events) return;
+    dockTimelineToLatest.current = false;
     const timeline = timelineRef.current;
     if (!timeline) return;
     timeline.scrollTo({
@@ -55,13 +55,18 @@ export default function MySupportCasesPage({ embedded = false }) {
   useEffect(() => {
     if (!token || !selectedId) { setDetail(null); return; }
     let active = true; setDetailLoading(true); setError('');
-    getMyComplaint(selectedId, { token }).then((response) => { if (active) setDetail(complaintWithEvents(response)); }).catch((loadError) => { if (active) setError(loadError.message || 'Could not load this case.'); }).finally(() => { if (active) setDetailLoading(false); });
+    getMyComplaint(selectedId, { token }).then((response) => {
+      if (active) {
+        dockTimelineToLatest.current = true;
+        setDetail(complaintWithEvents(response));
+      }
+    }).catch((loadError) => { if (active) setError(loadError.message || 'Could not load this case.'); }).finally(() => { if (active) setDetailLoading(false); });
     return () => { active = false; };
   }, [token, selectedId]);
   const sendReply = async (event) => {
     event.preventDefault(); if (!token || !detail || !reply.trim() || busy) return;
     setBusy(true); setError('');
-    try { await replyToMyComplaint(detail.id, reply.trim(), { token }); setReply(''); const response = await getMyComplaint(detail.id, { token }); scrollToLatestAfterReply.current = true; setDetail(complaintWithEvents(response)); await loadCases({ silent: true }); }
+    try { await replyToMyComplaint(detail.id, reply.trim(), { token }); setReply(''); const response = await getMyComplaint(detail.id, { token }); dockTimelineToLatest.current = true; setDetail(complaintWithEvents(response)); await loadCases({ silent: true }); }
     catch (sendError) { setError(sendError.message || 'Could not send your reply.'); }
     finally { setBusy(false); }
   };

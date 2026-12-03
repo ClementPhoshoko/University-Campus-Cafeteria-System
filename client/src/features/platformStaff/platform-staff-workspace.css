@@ -155,7 +155,11 @@
 .support-desk__order-items > span,
 .support-desk__order-items li { color: var(--color-text-secondary); text-transform: capitalize; }
 .support-desk__order-items ul { display: grid; gap: 3px; margin: 0; padding-left: 18px; }
-.support-desk__timeline { display: grid; gap: var(--space-3); max-height: 440px; overflow: auto; padding: var(--space-4) 0; }
+.support-desk__timeline { display: grid; gap: var(--space-3); max-height: 240px; overflow: auto; overscroll-behavior: contain; padding: var(--space-4) var(--space-2) var(--space-4) 0; scrollbar-color: var(--color-border-subtle) transparent; scrollbar-width: thin; }
+.support-desk__timeline::-webkit-scrollbar { width: 5px; }
+.support-desk__timeline::-webkit-scrollbar-track { background: transparent; }
+.support-desk__timeline::-webkit-scrollbar-thumb { border-radius: var(--radius-full); background: var(--color-border-subtle); }
+.support-desk__timeline::-webkit-scrollbar-thumb:hover { background: var(--color-border-default); }
 .support-desk__event { max-width: 90%; padding: var(--space-3) 0; border: 0; border-bottom: 1px solid var(--color-border-subtle); border-radius: 0; }
 .support-desk__event--public { background: transparent; }
 .support-desk__event--internal { justify-self: end; background: var(--color-surface-subtle); padding-inline: var(--space-3); }
