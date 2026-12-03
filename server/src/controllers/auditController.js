@@ -2,8 +2,11 @@ import { supabaseAdmin } from '../config/supabase.js';
 import { sendError, sendInternalError } from '../utils/errors.js';
 import { buildPagination, parsePagination } from '../utils/pagination.js';
 import { respond, CACHE } from '../utils/http.js';
+import { recordAuditExport } from '../utils/auditExport.js';
 
 const ACTION_TYPES = { INSERT: 'create', UPDATE: 'update', DELETE: 'delete' };
+const MAX_AUDIT_EXPORT_ROWS = 5000;
+const AUDIT_EXPORT_BATCH_SIZE = 1000;
 
 function resourceName(tableName) {
   return String(tableName || '').replace(/^public\./, '').replaceAll('_', ' ');
@@ -16,6 +19,51 @@ function changedFields(row) {
     .filter((key) => JSON.stringify(oldData[key]) !== JSON.stringify(newData[key]));
   const visible = changed.filter((key) => !/(password|secret|token|credential|private.?key)/i.test(key));
   return { fields: visible.slice(0, 8), count: changed.length };
+}
+
+function csvCell(value) {
+  let text = value == null ? '' : String(value);
+  if (/^[\s]*[=+\-@]/.test(text)) text = `'${text}`;
+  return /[",\r\n]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
+}
+
+export function buildAuditLogsCsv(rows, { truncated = false } = {}) {
+  const headers = [
+    'Created at',
+    'Actor',
+    'Action',
+    'Resource',
+    'Record key',
+    'Category',
+    'Reason',
+    'Changed fields',
+    'Changed field count',
+    'IP address',
+    'Export note',
+  ];
+  const dataRows = rows.map((row) => {
+    const changes = changedFields(row);
+    return [
+      row.created_at,
+      row.actor_name,
+      row.action,
+      resourceName(row.table_name),
+      row.record_key,
+      row.category,
+      row.reason,
+      changes.fields.join('; '),
+      changes.count,
+      row.ip_address,
+      '',
+    ];
+  });
+  if (truncated) {
+    dataRows.push([
+      '', '', '', '', '', '', '', '', '', '',
+      `Limited to the ${MAX_AUDIT_EXPORT_ROWS} most recent matching audit events; narrow filters for a complete export.`,
+    ]);
+  }
+  return `\uFEFF${[headers, ...dataRows].map((row) => row.map(csvCell).join(',')).join('\r\n')}\r\n`;
 }
 
 export function toAuditorAuditLog(row, actorName = 'System') {
@@ -38,7 +86,7 @@ export function toAuditorAuditLog(row, actorName = 'System') {
 export async function listAuditLogs(req, res) {
   try {
     const { pageNum, limitNum, from, to } = parsePagination(req.query);
-    const search = String(req.query.search || '').trim();
+    const search = String(req.query.search || '').trim().slice(0, 100);
     let query = supabaseAdmin
       .from('audit_logs')
       .select('*', { count: 'exact' })
@@ -113,6 +161,75 @@ export async function listAuditLogs(req, res) {
     });
 
     return respond(req, res, { success: true, logs, action_counts, pagination: buildPagination(count, pageNum, limitNum) }, { cacheControl: CACHE.adminOps });
+  } catch (err) {
+    return sendInternalError(res, err);
+  }
+}
+
+export async function exportAdminAuditLogs(req, res) {
+  try {
+    const search = String(req.query.search || '').trim().slice(0, 100);
+    const filters = req.query;
+    const applyFilters = (query) => {
+      if (search) query = query.or(`action.ilike.%${search}%,table_name.ilike.%${search}%,record_key.ilike.%${search}%,reason.ilike.%${search}%`);
+      if (filters.action) query = query.eq('action', String(filters.action).toUpperCase());
+      if (filters.table_name) query = query.eq('table_name', filters.table_name);
+      if (filters.category) query = query.eq('category', filters.category);
+      if (filters.actor_user_id) query = query.eq('actor_user_id', filters.actor_user_id);
+      if (filters.from) query = query.gte('created_at', filters.from);
+      if (filters.to) query = query.lte('created_at', filters.to);
+      return query;
+    };
+    const selectRows = (withCount = false) => {
+      let query = supabaseAdmin.from('audit_logs');
+      query = withCount
+        ? query.select('id, actor_user_id, action, table_name, record_key, old_data, new_data, reason, category, created_at, ip_address', { count: 'exact' })
+        : query.select('id, actor_user_id, action, table_name, record_key, old_data, new_data, reason, category, created_at, ip_address');
+      return applyFilters(query).order('created_at', { ascending: false });
+    };
+
+    const { data: firstBatch, error, count } = await selectRows(true).range(0, AUDIT_EXPORT_BATCH_SIZE - 1);
+    if (error) throw error;
+
+    const totalMatching = count ?? (firstBatch || []).length;
+    const exportCount = Math.min(totalMatching, MAX_AUDIT_EXPORT_ROWS);
+    const rows = [...(firstBatch || []).slice(0, exportCount)];
+    for (let offset = AUDIT_EXPORT_BATCH_SIZE; offset < exportCount; offset += AUDIT_EXPORT_BATCH_SIZE) {
+      const end = Math.min(offset + AUDIT_EXPORT_BATCH_SIZE - 1, exportCount - 1);
+      const { data: batch, error: batchError } = await selectRows().range(offset, end);
+      if (batchError) throw batchError;
+      rows.push(...(batch || []));
+    }
+
+    const actorIds = [...new Set(rows.map((row) => row.actor_user_id).filter(Boolean))];
+    const actors = new Map();
+    for (let offset = 0; offset < actorIds.length; offset += 500) {
+      const { data: profiles, error: profileError } = await supabaseAdmin
+        .from('profiles')
+        .select('id, full_name, email')
+        .in('id', actorIds.slice(offset, offset + 500));
+      if (profileError) throw profileError;
+      (profiles || []).forEach((profile) => {
+        actors.set(profile.id, profile.full_name || profile.email || 'System');
+      });
+    }
+
+    const logs = rows.map((row) => ({
+      ...row,
+      actor_name: actors.get(row.actor_user_id) || 'System',
+    }));
+    const truncated = totalMatching > MAX_AUDIT_EXPORT_ROWS;
+    const csv = buildAuditLogsCsv(logs, { truncated });
+    await recordAuditExport(req, {
+      tableName: 'public.audit_logs',
+      recordKey: 'filtered-audit-log',
+      reason: `Admin audit log export (${rows.length} events${truncated ? ', truncated' : ''})`,
+    });
+
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader('Content-Disposition', `attachment; filename="admin-audit-log-${new Date().toISOString().slice(0, 10)}.csv"`);
+    res.setHeader('Cache-Control', 'private, no-store');
+    return res.status(200).send(csv);
   } catch (err) {
     return sendInternalError(res, err);
   }

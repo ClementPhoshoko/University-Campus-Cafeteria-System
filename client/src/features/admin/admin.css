@@ -10600,6 +10600,32 @@ select.admin-input {
 .admin-live-case-table .admin-status--error { color: color-mix(in srgb, var(--color-status-error) 74%, var(--color-text-primary)); }
 @keyframes admin-case-shimmer { to { background-position: -200% 0; } }
 .admin-live-case-skeleton i, .admin-live-case-detail-skeleton i { animation-name: admin-case-shimmer; }
+.admin-audit__export:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.admin-audit__export-help,
+.admin-audit__export-error,
+.admin-audit__export-status {
+  margin: 0 0 var(--space-3);
+  font-size: 0.72rem;
+  line-height: 1.5;
+}
+
+.admin-audit__export-help,
+.admin-audit__export-status { color: var(--color-text-tertiary); }
+.admin-audit__export-error { color: var(--color-status-error); }
+.admin-audit__export-spinner { animation: admin-audit-export-spin 0.9s linear infinite; }
+
+@keyframes admin-audit-export-spin {
+  to { transform: rotate(360deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .admin-audit__export-spinner { animation: none; }
+}
+
 .admin-audit__kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); margin-bottom: var(--space-5); }
 @media (max-width: 1100px) {
   .admin-audit__kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }

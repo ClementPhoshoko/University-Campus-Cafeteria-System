@@ -3747,6 +3747,43 @@ paths:
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+  '/admin/audit-logs/export':
+    get:
+      tags: [Admin Audit]
+      summary: Export filtered audit log entries as CSV
+      description: Admin only. Exports up to the 5,000 most recent matching entries, omits before/after values, and records the export in the audit log.
+      operationId: exportAdminAuditLogs
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: search
+          in: query
+          schema: { type: string, maxLength: 100 }
+        - name: action
+          in: query
+          schema: { type: string, enum: [INSERT, UPDATE, DELETE, EXPORT] }
+        - name: table_name
+          in: query
+          schema: { type: string }
+        - name: category
+          in: query
+          schema: { type: string, enum: [data, access, config, lifecycle] }
+        - name: actor_user_id
+          in: query
+          schema: { type: string, format: uuid }
+        - name: from
+          in: query
+          schema: { type: string, format: date-time }
+        - name: to
+          in: query
+          schema: { type: string, format: date-time }
+      responses:
+        '200':
+          description: Audited CSV download
+          content:
+            text/csv:
+              schema: { type: string }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
   '/admin/audit-logs':
     get:
       tags: [Admin Audit]
@@ -3760,7 +3797,7 @@ paths:
           schema: { type: string }
         - name: action
           in: query
-          schema: { type: string, enum: [INSERT, UPDATE, DELETE] }
+          schema: { type: string, enum: [INSERT, UPDATE, DELETE, EXPORT] }
         - name: table_name
           in: query
           schema: { type: string }

@@ -449,6 +449,10 @@ export function listAuditLogs(token, params, options) {
   return adminRequest('/admin/audit-logs', { token, query: params, ...options });
 }
 
+export function exportAuditLogs(token, params, options) {
+  return adminRequest('/admin/audit-logs/export', { token, query: params, ...options });
+}
+
 export function listOrders(token, params, options) {
   return adminRequest('/admin/vendors/orders', { token, query: params, ...options });
 }

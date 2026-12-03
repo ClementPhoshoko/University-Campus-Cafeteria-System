@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { IconActivity, IconAlertTriangle, IconCheck, IconChevronDown, IconCircleCheck, IconClock, IconDownload, IconFileText, IconFilter, IconRefresh, IconSearch, IconWorld } from '@tabler/icons-react';
+import { IconActivity, IconAlertTriangle, IconCheck, IconChevronDown, IconCircleCheck, IconClock, IconDownload, IconFileText, IconFilter, IconLoader2, IconRefresh, IconSearch, IconWorld } from '@tabler/icons-react';
 import Pagination from '../../components/ui/Pagination.jsx';
 import SkeletonTable from '../../components/ui/SkeletonTable.jsx';
-import { listAuditLogs } from '../../services/adminApi.js';
+import { exportAuditLogs, listAuditLogs } from '../../services/adminApi.js';
 import { useAuth } from '../../hooks/useAuth.js';
+import { downloadCsvFile } from '../../utils/downloadCsv.js';
 import emptyStateAvatar from '../../assets/avatars/Disappointed_Student_with_Error_Icon.webp';
 
 const RESOURCE_OPTIONS = [
@@ -27,6 +28,7 @@ const ACTION_OPTIONS = [
   { id: 'INSERT', label: 'Created' },
   { id: 'UPDATE', label: 'Updated' },
   { id: 'DELETE', label: 'Deleted' },
+  { id: 'EXPORT', label: 'Exported' },
 ];
 
 const CATEGORY_OPTIONS = [
@@ -37,7 +39,7 @@ const CATEGORY_OPTIONS = [
   { id: 'lifecycle', label: 'Lifecycle' },
 ];
 
-const ACTION_TONE = { INSERT: 'success', UPDATE: 'info', DELETE: 'error' };
+const ACTION_TONE = { INSERT: 'success', UPDATE: 'info', DELETE: 'error', EXPORT: 'info' };
 const CATEGORY_TONE = { data: 'info', access: 'warning', config: 'default', lifecycle: 'success' };
 
 function StatTile({ label, value, icon: Icon, loading }) {
@@ -155,6 +157,9 @@ export default function AdminAuditLogPage() {
   const [page, setPageState] = useState(() => parseInt(searchParams.get('page')) || 1);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [exporting, setExporting] = useState(false);
+  const [exportError, setExportError] = useState('');
+  const [exportStatus, setExportStatus] = useState('');
   const token = session?.access_token;
 
   useEffect(() => {
@@ -207,13 +212,52 @@ export default function AdminAuditLogPage() {
   const selectedAction = ACTION_OPTIONS.find((o) => o.id === action);
   const selectedCategory = CATEGORY_OPTIONS.find((o) => o.id === category);
   const hasActiveFilters = resource || action || category || dateFrom || dateTo;
+  const exportLogs = async () => {
+    if (exporting || loading || !token || !pagination.total) return;
+    setExporting(true);
+    setExportError('');
+    setExportStatus('Preparing CSV for matching audit events…');
+    const params = { search: query, table_name: resource, action, category };
+    if (dateFrom) params.from = dateFrom;
+    if (dateTo) params.to = dateTo;
+    try {
+      const csv = await exportAuditLogs(token, params);
+      downloadCsvFile(csv, `admin-audit-log-${new Date().toISOString().slice(0, 10)}.csv`);
+      setExportStatus('Audit log CSV downloaded. The export was recorded in the audit log.');
+    } catch (exportRequestError) {
+      setExportStatus('');
+      setExportError(exportRequestError.message || 'Could not export audit logs.');
+    } finally {
+      setExporting(false);
+    }
+  };
 
   return (
     <div className="admin-orders">
       <header className="admin-vendors__header">
         <div><span className="admin-card__eyebrow">Compliance &amp; security</span><p className="admin-vendors__sub">Searchable record of admin changes and system mutations.</p></div>
-        <div className="admin-vendors__actions"><button type="button" className="admin-action" onClick={() => setPage(1)}><IconRefresh size={13} /> Refresh</button><button type="button" className="admin-action admin-action--approve" disabled><IconDownload size={13} /> Export CSV</button></div>
+        <div className="admin-vendors__actions">
+          <button type="button" className="admin-action" onClick={() => setPage(1)}><IconRefresh size={13} /> Refresh</button>
+          <button
+            type="button"
+            className="admin-action admin-action--approve admin-audit__export"
+            onClick={exportLogs}
+            disabled={loading || exporting || !token || !pagination.total}
+            aria-busy={exporting}
+            aria-describedby="admin-audit-export-help"
+          >
+            {exporting
+              ? <IconLoader2 className="admin-audit__export-spinner" size={13} aria-hidden="true" />
+              : <IconDownload size={13} />}
+            {exporting ? 'Exporting…' : 'Export CSV'}
+          </button>
+        </div>
       </header>
+      <p className="admin-audit__export-help" id="admin-audit-export-help">
+        Exports matching audit events across all pages (up to 5,000 most recent). Before/after values are not included.
+      </p>
+      {exportError && <p className="admin-audit__export-error" role="alert">{exportError}</p>}
+      {exportStatus && <p className="admin-audit__export-status" role="status" aria-live="polite">{exportStatus}</p>}
 
       <section className="admin-kpis admin-audit__kpis" aria-label="Audit summary">
         <StatTile label="Total events" value={pagination.total || 0} icon={IconFileText} loading={loading} />
@@ -225,7 +269,7 @@ export default function AdminAuditLogPage() {
       <div className="admin-orders__filters">
         <div className="admin-vendors__search admin-orders__search">
           <IconSearch size={16} />
-          <input type="search" placeholder="Search action, table, record or reason..." value={query} onChange={(e) => setQuery(e.target.value)} />
+          <input type="search" maxLength={100} placeholder="Search action, table, record or reason..." value={query} onChange={(e) => setQuery(e.target.value)} />
         </div>
         <div className="admin-orders__resource-select-wrapper">
           <button type="button" className="admin-orders__vendor-select" onClick={() => setResourceDropdownOpen(!resourceDropdownOpen)} aria-label="Filter by resource">

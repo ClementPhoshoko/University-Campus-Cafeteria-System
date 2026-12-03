@@ -1368,6 +1368,15 @@ GET    /auditor/operational-reports/export?report=orders&range=30d
 
 These reports expose operational aggregates only. Individual orders, customer/payment details, revenue, and corporate finance details are excluded. Report exports are recorded in the audit log.
 
+Admin audit log export (admin role only):
+
+```text
+GET    /admin/audit-logs
+GET    /admin/audit-logs/export
+```
+
+The CSV export applies the current search and filter criteria across all pages, includes up to the 5,000 most recent matching events, omits before/after values, and records the export in the audit log.
+
 Planned (dashboard/reports/configuration):
 
 ```text
