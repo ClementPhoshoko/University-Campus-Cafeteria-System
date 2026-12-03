@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { IconMessage, IconRefresh, IconSend, IconTicket } from '@tabler/icons-react';
+import { IconHeadset, IconMessage, IconRefresh, IconSend, IconTicket, IconUserCircle } from '@tabler/icons-react';
 import PageContainer from '../../components/layout/PageContainer.jsx';
 import { useAuth } from '../../hooks/useAuth.js';
 import { getMyComplaint, listMyComplaints, replyToMyComplaint } from '../../services/employeeApi.js';
@@ -81,7 +81,19 @@ export default function MySupportCasesPage({ embedded = false }) {
       <section className="my-support-page__detail" aria-busy={detailLoading}>
         {detailLoading ? <div className="my-support-detail-skeleton" role="status" aria-label="Loading case details"><i /><i /><i /><i /></div> : detail ? <>
           <header><div><span>Case {detail.id.slice(0, 8).toUpperCase()} · {detail.complaint_categories?.name || 'General support'}</span><h2>{detail.subject}</h2></div><em>{statusLabel(detail.status)}</em></header>
-          <div className="my-support-timeline" ref={timelineRef}><article><small>You · {dateLabel(detail.created_at)}</small><p>{detail.description}</p></article>{(detail.events || []).filter((item) => item.event_type !== 'case_created').map((item) => <article key={item.id} className={item.actor_user_id === session?.user?.id ? '' : 'is-support'}><small>{item.actor_user_id === session?.user?.id ? 'You' : 'Support'} · {dateLabel(item.created_at)}</small><p>{item.body}</p></article>)}</div>
+          <div className="my-support-timeline" ref={timelineRef}>
+            <article>
+              <small><IconUserCircle size={19} stroke={1.8} aria-hidden="true" />You · {dateLabel(detail.created_at)}</small>
+              <p>{detail.description}</p>
+            </article>
+            {(detail.events || []).filter((item) => item.event_type !== 'case_created').map((item) => {
+              const isCustomer = item.actor_user_id === session?.user?.id;
+              return <article key={item.id} className={isCustomer ? '' : 'is-support'}>
+                <small>{isCustomer ? <IconUserCircle size={19} stroke={1.8} aria-hidden="true" /> : <IconHeadset size={19} stroke={1.8} aria-hidden="true" />}{isCustomer ? 'You' : 'Support'} · {dateLabel(item.created_at)}</small>
+                <p>{item.body}</p>
+              </article>;
+            })}
+          </div>
           {!['closed', 'rejected'].includes(detail.status) && <form className="my-support-reply" onSubmit={sendReply}><label htmlFor="support-case-reply">Add a reply</label><textarea id="support-case-reply" value={reply} onChange={(event) => setReply(event.target.value)} rows={3} maxLength={4000} placeholder="Write a message to the support team…" /><button type="submit" className="orders-retry orders-retry--primary" disabled={busy || !reply.trim()}><IconSend size={15} />{busy ? 'Sending…' : 'Send reply'}</button></form>}
         </> : <div className="my-support-empty my-support-empty--detail"><IconMessage size={25} /><strong>Select a case</strong><span>Choose a case to view its conversation.</span></div>}
       </section>

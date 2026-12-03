@@ -128,8 +128,6 @@ export default function SupportWorkspacePage() {
     finally { setBusy(false); }
   };
 
-  const conversationEvents = (detail?.events || []).filter((item) => item.event_type !== 'case_created');
-
   return <div className="platform-staff-home support-desk">
     <header className="platform-staff-home__header">
       <span className="platform-staff-home__eyebrow">Technical support</span>
@@ -168,31 +166,20 @@ export default function SupportWorkspacePage() {
                 {detail.order && <div><span>Order</span><strong>#{detail.order.order_number} · {detail.order.vendor?.name || 'Vendor'}</strong></div>}
               </div>
               {detail.order && <div className="support-desk__order-items"><strong>Linked order</strong><span>{detail.order.status.replaceAll('_', ' ')} · R {Number(detail.order.total || 0).toFixed(2)}</span><ul>{detail.order.items.map((item) => <li key={item.id}>{item.quantity} × {item.item_name_snapshot}</li>)}</ul></div>}
-              <div className="support-desk__conversation">
-                <header className="support-desk__conversation-head">
-                  <div><span>CASE HISTORY</span><h3>Conversation</h3></div>
-                  <span className="support-desk__conversation-count">{conversationEvents.length + 1} {conversationEvents.length === 0 ? 'message' : 'messages'}</span>
-                </header>
-                <div className="support-desk__timeline" aria-label="Case conversation and notes" ref={timelineRef}>
-                  <article className="support-desk__event support-desk__event--public support-desk__event--customer">
-                    <div><strong><span className="support-desk__event-avatar support-desk__event-avatar--customer"><IconUserCircle size={20} stroke={1.8} aria-hidden="true" /></span>{detail.customer?.full_name || detail.customer?.email || 'Customer'}</strong><time>{formatDate(detail.created_at)}</time></div>
-                    <p>{detail.description}</p>
-                  </article>
-                  {conversationEvents.map((item) => {
-                    const isInternal = item.visibility === 'internal';
-                    const isSupport = item.actor_user_id === session?.user?.id;
-                    const eventClasses = isInternal ? 'support-desk__event--internal' : `support-desk__event--public support-desk__event--${isSupport ? 'support' : 'customer'}`;
-                    return <article className={`support-desk__event ${eventClasses}`} key={item.id}>
-                      <div><strong>
-                        <span className={`support-desk__event-avatar support-desk__event-avatar--${isInternal ? 'internal' : isSupport ? 'support' : 'customer'}`}>
-                          {isInternal ? <IconLock size={18} stroke={1.8} aria-hidden="true" /> : isSupport ? <IconHeadset size={20} stroke={1.8} aria-hidden="true" /> : <IconUserCircle size={20} stroke={1.8} aria-hidden="true" />}
-                        </span>
-                        {isInternal ? 'Internal note' : isSupport ? 'You' : detail.customer?.full_name || detail.customer?.email || 'Customer'}
-                      </strong><time>{formatDate(item.created_at)}</time></div>
-                      <p>{item.body}</p>
-                    </article>;
-                  })}
-                </div>
+              <div className="support-desk__timeline" aria-label="Case conversation and notes" ref={timelineRef}>
+                <article className="support-desk__event support-desk__event--public support-desk__event--customer">
+                  <div><strong><IconUserCircle size={20} stroke={1.8} aria-hidden="true" />Customer</strong><time>{formatDate(detail.created_at)}</time></div>
+                  <p>{detail.description}</p>
+                </article>
+                {(detail.events || []).filter((item) => item.event_type !== 'case_created').map((item) => {
+                  const isInternal = item.visibility === 'internal';
+                  const isSupport = item.actor_user_id === session?.user?.id;
+                  const eventClasses = isInternal ? 'support-desk__event--internal' : `support-desk__event--public support-desk__event--${isSupport ? 'support' : 'customer'}`;
+                  return <article className={`support-desk__event ${eventClasses}`} key={item.id}>
+                    <div><strong>{isInternal ? <IconLock size={18} stroke={1.8} aria-hidden="true" /> : isSupport ? <IconHeadset size={20} stroke={1.8} aria-hidden="true" /> : <IconUserCircle size={20} stroke={1.8} aria-hidden="true" />}{isInternal ? 'Internal note' : isSupport ? 'You' : 'Customer'}</strong><time>{formatDate(item.created_at)}</time></div>
+                    <p>{item.body}</p>
+                  </article>;
+                })}
               </div>
               {!['closed', 'rejected'].includes(detail.status) && <form className="support-desk__composer" onSubmit={submitEvent}>
                 <div className="support-desk__composer-head"><strong>Update case</strong><div role="group" aria-label="Update type"><button type="button" className={eventType === 'reply' ? 'is-active' : ''} onClick={() => setEventType('reply')}>Reply</button><button type="button" className={eventType === 'internal_note' ? 'is-active' : ''} onClick={() => setEventType('internal_note')}>Internal note</button></div></div>

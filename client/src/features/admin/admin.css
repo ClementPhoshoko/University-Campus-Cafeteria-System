@@ -10439,8 +10439,64 @@ select.admin-input {
 .admin-live-case-skeleton .admin-live-case-skeleton__badge { height: 22px; border-radius: var(--radius-full); }
 .admin-live-case-skeleton__status { width: 68px; }
 .admin-live-case-skeleton__priority { width: 58px; }
+.admin-live-case-skeleton__row--2 .admin-live-case-skeleton__subject { width: 72%; }
+.admin-live-case-skeleton__row--2 .admin-live-case-skeleton__customer { width: 68%; }
+.admin-live-case-skeleton__row--2 .admin-live-case-skeleton__category { width: 66%; }
+.admin-live-case-skeleton__row--2 .admin-live-case-skeleton__date { width: 74%; }
+.admin-live-case-skeleton__row--3 .admin-live-case-skeleton__subject { width: 96%; }
+.admin-live-case-skeleton__row--3 .admin-live-case-skeleton__customer { width: 91%; }
+.admin-live-case-skeleton__row--3 .admin-live-case-skeleton__category { width: 90%; }
+.admin-live-case-skeleton__row--3 .admin-live-case-skeleton__date { width: 92%; }
+.admin-live-case-skeleton__row--4 .admin-live-case-skeleton__subject { width: 79%; }
+.admin-live-case-skeleton__row--4 .admin-live-case-skeleton__customer { width: 74%; }
+.admin-live-case-skeleton__row--4 .admin-live-case-skeleton__category { width: 72%; }
+.admin-live-case-skeleton__row--4 .admin-live-case-skeleton__date { width: 68%; }
 .admin-live-case-skeleton .admin-table tbody tr:hover { background: transparent; }
-.admin-live-case-detail-skeleton i { height: 22px; }.admin-live-case-detail-skeleton i:nth-child(3) { height: 180px; }
+.admin-live-case-detail-skeleton { gap: var(--space-5); padding: 0; }
+.admin-live-case-detail-skeleton__breadcrumb { display: flex; gap: var(--space-2); }
+.admin-live-case-detail-skeleton__breadcrumb i:first-child { width: 72px; height: 10px; }
+.admin-live-case-detail-skeleton__breadcrumb i:last-child { width: 116px; height: 10px; }
+.admin-live-case-detail-skeleton__hero-content { display: grid; min-width: 0; gap: var(--space-3); }
+.admin-live-case-detail-skeleton .admin-live-case-detail-skeleton__eyebrow { width: 210px; height: 10px; }
+.admin-live-case-detail-skeleton .admin-live-case-detail-skeleton__title { width: min(58%, 340px); height: 26px; }
+.admin-live-case-detail-skeleton__description { display: grid; gap: var(--space-2); max-width: 760px; }
+.admin-live-case-detail-skeleton__description i { height: 10px; }
+.admin-live-case-detail-skeleton__description i:last-child { width: 62%; }
+.admin-live-case-detail-skeleton__meta { display: flex; flex-wrap: wrap; gap: var(--space-3); margin-top: var(--space-2); }
+.admin-live-case-detail-skeleton__meta i { width: 148px; height: 10px; }
+.admin-live-case-detail-skeleton__meta i:last-child { width: 212px; }
+.admin-live-case-detail-skeleton__actions { display: flex; align-items: flex-start; gap: var(--space-2); }
+.admin-live-case-detail-skeleton__actions i:first-child { width: 72px; height: 24px; border-radius: var(--radius-full); }
+.admin-live-case-detail-skeleton__actions i:last-child { width: 80px; height: 34px; }
+.admin-live-case-detail-skeleton__thread { gap: 0; }
+.admin-live-case-detail-skeleton__thread-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); margin-bottom: var(--space-2); }
+.admin-live-case-detail-skeleton__thread-head > div { display: grid; gap: var(--space-2); }
+.admin-live-case-detail-skeleton__thread-head > div i:first-child { width: 82px; height: 9px; }
+.admin-live-case-detail-skeleton__thread-head > div i:last-child { width: 144px; height: 15px; }
+.admin-live-case-detail-skeleton__thread-head > i { width: 66px; height: 9px; }
+.admin-live-case-detail-skeleton__message { gap: var(--space-2); }
+.admin-live-case-detail-skeleton .admin-live-case-detail-skeleton__message--1 { width: 78%; }
+.admin-live-case-detail-skeleton .admin-live-case-detail-skeleton__message--2 { width: 72%; }
+.admin-live-case-detail-skeleton .admin-live-case-detail-skeleton__message--3 { width: 82%; }
+.admin-live-case-detail-skeleton .admin-live-case-detail-skeleton__message--4 { width: 68%; }
+.admin-live-case-detail-skeleton__message > div { align-items: center; }
+.admin-live-case-detail-skeleton__message .admin-live-case-detail-skeleton__sender { width: 88px; height: 9px; }
+.admin-live-case-detail-skeleton__message .admin-live-case-detail-skeleton__timestamp { width: 54px; height: 8px; }
+.admin-live-case-detail-skeleton__message > .admin-live-case-detail-skeleton__line { width: 100%; height: 10px; }
+.admin-live-case-detail-skeleton__message > .admin-live-case-detail-skeleton__line--short { width: 64%; }
+.admin-live-case-detail-skeleton__controls { gap: var(--space-4); }
+.admin-live-case-detail-skeleton__controls-head { display: grid; gap: var(--space-2); }
+.admin-live-case-detail-skeleton__controls-head i:first-child { width: 92px; height: 9px; }
+.admin-live-case-detail-skeleton__controls-head i:last-child { width: 152px; height: 15px; }
+.admin-live-case-detail-skeleton__customer { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-3); border-radius: var(--radius-md); background: var(--color-surface-subtle); }
+.admin-live-case-detail-skeleton__customer > i { flex: 0 0 36px; width: 36px; height: 36px; border-radius: var(--radius-full); }
+.admin-live-case-detail-skeleton__customer > div { display: grid; flex: 1; gap: var(--space-2); }
+.admin-live-case-detail-skeleton__customer > div i:first-child { width: 62%; height: 10px; }
+.admin-live-case-detail-skeleton__customer > div i:last-child { width: 82%; height: 8px; }
+.admin-live-case-detail-skeleton__fields { display: grid; gap: var(--space-3); }
+.admin-live-case-detail-skeleton__fields i { height: 38px; border: 1px solid var(--color-border-subtle); border-radius: var(--radius-sm); background-color: var(--color-surface-default); }
+.admin-live-case-detail-skeleton__fields i:nth-child(4) { height: 92px; }
+.admin-live-case-detail-skeleton__fields i:last-child { justify-self: end; width: 118px; height: 38px; background-color: var(--color-action-primary); }
 .admin-live-case-hero { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 24px; margin: 18px 0; padding: 22px 24px; border: 1px solid var(--color-border-subtle); border-radius: var(--radius-lg); background: color-mix(in srgb, var(--color-action-primary) 5%, var(--color-surface-default)); }
 .admin-live-case-hero__content { min-width: 0; }
 .admin-live-case-hero__eyebrow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; color: var(--color-text-secondary); font-size: .74rem; font-weight: var(--font-weight-medium); }

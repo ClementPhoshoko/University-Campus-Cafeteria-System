@@ -64,10 +64,10 @@ export default function AdminComplaintsPage() {
         <div className="admin-table-wrap" aria-hidden="true">
           <table className="admin-table">
             <thead><tr><th>Case</th><th>Customer</th><th>Category / order</th><th>Status</th><th>Priority</th><th>Opened</th><th></th></tr></thead>
-            <tbody>{[1, 2, 3].map((row) => <tr key={row}>
+            <tbody>{[1, 2, 3, 4].map((row) => <tr className={`admin-live-case-skeleton__row admin-live-case-skeleton__row--${row}`} key={row}>
               <td><div className="admin-live-case-skeleton__lines"><i className="admin-live-case-skeleton__id" /><i className="admin-live-case-skeleton__subject" /></div></td>
               <td><i className="admin-live-case-skeleton__line admin-live-case-skeleton__customer" /></td>
-              <td><div className="admin-live-case-skeleton__lines"><i className="admin-live-case-skeleton__category" /><i className="admin-live-case-skeleton__order" /></div></td>
+              <td><div className="admin-live-case-skeleton__lines"><i className="admin-live-case-skeleton__category" />{row !== 4 && <i className="admin-live-case-skeleton__order" />}</div></td>
               <td><i className="admin-live-case-skeleton__badge admin-live-case-skeleton__status" /></td>
               <td><i className="admin-live-case-skeleton__badge admin-live-case-skeleton__priority" /></td>
               <td><i className="admin-live-case-skeleton__line admin-live-case-skeleton__date" /></td>

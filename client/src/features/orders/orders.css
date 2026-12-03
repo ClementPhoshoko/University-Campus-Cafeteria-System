@@ -1294,7 +1294,7 @@
 .my-support-timeline::-webkit-scrollbar-thumb:hover { background: var(--color-border-default); }
 .my-support-timeline article { justify-self: end; width: min(88%, 620px); padding: 12px 14px; border-radius: 13px 13px 3px 13px; background: color-mix(in srgb, var(--color-action-primary) 8%, var(--color-surface-default)); }
 .my-support-timeline article.is-support { justify-self: start; border-radius: 13px 13px 13px 3px; background: var(--color-surface-subtle); }
-.my-support-timeline small { color: var(--color-text-tertiary); font-size: .72rem; }
+.my-support-timeline small { display: inline-flex; align-items: center; gap: var(--space-1); color: var(--color-text-tertiary); font-size: .72rem; }
 .my-support-timeline p { margin: 6px 0 0; color: var(--color-text-primary); font-size: .88rem; line-height: 1.55; white-space: pre-wrap; }
 .my-support-reply { display: grid; gap: 10px; padding-top: 14px; border-top: 1px solid color-mix(in srgb, var(--color-border-subtle) 72%, transparent); }
 .my-support-reply textarea { min-width: 0; min-height: 104px; padding: 12px 14px; border: 1px solid var(--color-border-subtle); border-radius: 11px; background: var(--color-surface-subtle); color: var(--color-text-primary); font: inherit; line-height: 1.5; resize: vertical; }

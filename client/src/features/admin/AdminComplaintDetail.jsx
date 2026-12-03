@@ -50,7 +50,35 @@ export default function AdminComplaintDetail() {
     finally { setBusy(false); }
   };
   const conversationEvents = events.filter((item) => item.event_type !== 'case_created');
-  if (loading) return <div className="admin-live-case-detail-skeleton" role="status" aria-label="Loading support case"><i/><i/><i/><i/><i/></div>;
+  if (loading) return <div className="admin-order-detail admin-live-case-detail-skeleton" role="status" aria-label="Loading support case">
+    <div className="admin-live-case-detail-skeleton__breadcrumb" aria-hidden="true"><i /><i /></div>
+    <header className="admin-live-case-hero admin-live-case-detail-skeleton__hero" aria-hidden="true">
+      <div className="admin-live-case-detail-skeleton__hero-content">
+        <i className="admin-live-case-detail-skeleton__eyebrow" />
+        <i className="admin-live-case-detail-skeleton__title" />
+        <div className="admin-live-case-detail-skeleton__description"><i /><i /><i /></div>
+        <div className="admin-live-case-detail-skeleton__meta"><i /><i /></div>
+      </div>
+      <div className="admin-live-case-detail-skeleton__actions"><i /><i /></div>
+    </header>
+    <div className="admin-live-case-detail-grid" aria-hidden="true">
+      <section className="admin-card admin-live-case-thread admin-live-case-detail-skeleton__thread">
+        <div className="admin-live-case-detail-skeleton__thread-head"><div><i /><i /></div><i /></div>
+        <div className="admin-live-case-events">
+          {[1, 2, 3, 4].map((message) => <article className={`admin-live-case-event ${message % 2 ? 'is-employee' : 'is-support'} admin-live-case-detail-skeleton__message admin-live-case-detail-skeleton__message--${message}`} key={message}>
+            <div><strong><i className="admin-live-case-detail-skeleton__sender" /></strong><i className="admin-live-case-detail-skeleton__timestamp" /></div>
+            <i className="admin-live-case-detail-skeleton__line" />
+            {message !== 3 && <i className="admin-live-case-detail-skeleton__line admin-live-case-detail-skeleton__line--short" />}
+          </article>)}
+        </div>
+      </section>
+      <aside className="admin-card admin-live-case-controls admin-live-case-detail-skeleton__controls">
+        <div className="admin-live-case-detail-skeleton__controls-head"><i /><i /></div>
+        <div className="admin-live-case-detail-skeleton__customer"><i /><div><i /><i /></div></div>
+        <div className="admin-live-case-detail-skeleton__fields"><i /><i /><i /><i /><i /></div>
+      </aside>
+    </div>
+  </div>;
   if (!complaint) return <div className="admin-live-case-message" role="alert">{error || 'Support case not found.'}<Link to="/admin/complaints" className="admin-action"><IconChevronLeft size={14}/> Back to cases</Link></div>;
   return <div className="admin-order-detail admin-live-case-detail">
     <Breadcrumb homeLabel="Dashboard" homeTo="/admin" items={[{ label: 'Support cases', to: '/admin/complaints' }, { label: complaint.subject }]} />
