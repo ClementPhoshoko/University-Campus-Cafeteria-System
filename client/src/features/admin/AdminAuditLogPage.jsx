@@ -43,7 +43,7 @@ const CATEGORY_TONE = { data: 'info', access: 'warning', config: 'default', life
 function StatTile({ label, value, icon: Icon, loading }) {
   return (
     <div className="admin-kpi">
-      <span className="admin-kpi__icon-wrap"><Icon size={20} /></span>
+      <span className="admin-kpi__icon-wrap"><Icon size={24} stroke={1.8} /></span>
       <div className="admin-kpi__body">
         <span className="admin-kpi__label">{label}</span>
         <span className="admin-kpi__value">{loading ? <span className="skeleton skeleton--kpi-value" /> : value}</span>
@@ -215,13 +215,11 @@ export default function AdminAuditLogPage() {
         <div className="admin-vendors__actions"><button type="button" className="admin-action" onClick={() => setPage(1)}><IconRefresh size={13} /> Refresh</button><button type="button" className="admin-action admin-action--approve" disabled><IconDownload size={13} /> Export CSV</button></div>
       </header>
 
-      <section className="admin-kpis" aria-label="Audit summary">
-        <div className="admin-kpis__row">
-          <StatTile label="Total events" value={pagination.total || 0} icon={IconFileText} loading={loading} />
-          <StatTile label="Creates" value={actionCounts.INSERT || 0} icon={IconCheck} loading={loading} />
-          <StatTile label="Updates" value={actionCounts.UPDATE || 0} icon={IconActivity} loading={loading} />
-          <StatTile label="Deletes" value={actionCounts.DELETE || 0} icon={IconAlertTriangle} loading={loading} />
-        </div>
+      <section className="admin-kpis admin-audit__kpis" aria-label="Audit summary">
+        <StatTile label="Total events" value={pagination.total || 0} icon={IconFileText} loading={loading} />
+        <StatTile label="Creates" value={actionCounts.INSERT || 0} icon={IconCheck} loading={loading} />
+        <StatTile label="Updates" value={actionCounts.UPDATE || 0} icon={IconActivity} loading={loading} />
+        <StatTile label="Deletes" value={actionCounts.DELETE || 0} icon={IconAlertTriangle} loading={loading} />
       </section>
 
       <div className="admin-orders__filters">
