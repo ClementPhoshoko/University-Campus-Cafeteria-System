@@ -32,6 +32,9 @@ test('catalog covers the documented event keys and gives unknown events a safe d
     'corporate.dispatched',
     'corporate.delivered',
     'corporate.delivery_confirmed',
+    'support.case_submitted',
+    'support.reply',
+    'support.resolved',
     'cart.expiring',
     'cart.expired',
     'vendor.menu_updated',
@@ -66,6 +69,15 @@ test('cart reminders and corporate decisions are gated email events', () => {
   assert.equal(NOTIFICATION_EVENTS['corporate.approved'].actionPath, '/orders/{orderId}');
   assert.equal(deriveUnreadLevel([{ eventKey: 'corporate.rejected' }]), 'alert');
   assert.equal(deriveUnreadLevel([{ eventKey: 'corporate.approved' }]), 'info');
+});
+
+test('support lifecycle events are transactional in-app and email notifications', () => {
+  for (const eventKey of ['support.case_submitted', 'support.reply', 'support.resolved']) {
+    assert.deepEqual(NOTIFICATION_EVENTS[eventKey].channels, ['in_app', 'email']);
+    assert.equal(NOTIFICATION_EVENTS[eventKey].category, 'support');
+    assert.equal(NOTIFICATION_EVENTS[eventKey].preferenceKey, 'transactional');
+    assert.equal(NOTIFICATION_EVENTS[eventKey].actionPath, '/my-support');
+  }
 });
 
 test('preference gating uses the canonical defaults and never disables transactional events', () => {
@@ -159,6 +171,8 @@ test('notification context never exposes internal ids, codes or tokens', () => {
     orderReference: 'MM-42',
     vendorName: 'Campus Kitchen',
     collectionTime: '2026-11-21T12:30:00Z',
+    caseReference: 'AB12CD34',
+    subject: 'Missing meal',
     total: 42,
     items: [{ id: 'item-secret', name: 'Coffee', quantity: 2, price: 9.5 }],
   });
@@ -167,6 +181,8 @@ test('notification context never exposes internal ids, codes or tokens', () => {
     orderReference: 'MM-42',
     vendorName: 'Campus Kitchen',
     collectionTime: '2026-11-21T12:30:00Z',
+    caseReference: 'AB12CD34',
+    subject: 'Missing meal',
     total: 42,
     items: [{ name: 'Coffee', quantity: 2, price: 9.5 }],
   });

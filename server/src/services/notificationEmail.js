@@ -6,6 +6,7 @@ import cartExpiringSoonEmail from './email/templates/cartExpiringSoon.js';
 import cartExpiredEmail from './email/templates/cartExpired.js';
 import notificationUpdateEmail from './email/templates/notificationUpdate.js';
 import corporateUpdateEmail from './email/templates/corporateUpdate.js';
+import supportCaseUpdateEmail from './email/templates/supportCaseUpdate.js';
 
 /**
  * Rich-email adapter for dispatchNotification.
@@ -159,6 +160,19 @@ export async function sendNotificationEmail(payload = {}, deps = {}) {
           userName,
           orderReference: safeText(firstValue(safeContext, ['orderReference', 'order_reference']), ''),
           vendorName,
+          actionUrl: hasActionPath ? actionUrl : '',
+        });
+        break;
+      case 'support.case_submitted':
+      case 'support.reply':
+      case 'support.resolved':
+        renderedHtml = supportCaseUpdateEmail({
+          eventKey,
+          title: subject,
+          body,
+          userName,
+          caseReference: safeText(firstValue(safeContext, ['caseReference', 'case_reference']), ''),
+          subject: safeText(firstValue(safeContext, ['subject']), ''),
           actionUrl: hasActionPath ? actionUrl : '',
         });
         break;

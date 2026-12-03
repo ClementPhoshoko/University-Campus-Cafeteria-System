@@ -122,6 +122,9 @@ is no second preference store. `transactional` and unknown keys are rejected.
 | `corporate.dispatched` | order | transactional | info | in_app, email |
 | `corporate.delivered` | order | transactional | info | in_app, email |
 | `corporate.delivery_confirmed` | order | transactional | info | in_app |
+| `support.case_submitted` | support | transactional | info | in_app, email |
+| `support.reply` | support | transactional | info | in_app, email |
+| `support.resolved` | support | transactional | info | in_app, email |
 | `cart.expiring` | cart | collection_reminders | warning | in_app, email |
 | `cart.expired` | cart | collection_reminders | warning | in_app, email |
 | `vendor.menu_updated` | vendor | order_updates | info | in_app |
@@ -153,9 +156,9 @@ email before any sender is called. They no longer bypass preferences as direct
 ## Wired events
 
 Every emission is wrapped in `try/catch`, logs with the `[Notification]` prefix
-and never fails the business operation. Recipients come from the authenticated
-user or the database order owner; request-body user ids and `to` addresses are
-never used.
+and never fails the business operation. Recipients come from authenticated
+users or server-side order/case owners; request-body user ids and `to` addresses
+are never used.
 
 | Trigger | Event key(s) | Recipient source | Caller dedupe key |
 | --- | --- | --- | --- |
@@ -172,12 +175,17 @@ never used.
 | `vendorCateringController.dispatchCorporateOrder` | `corporate.dispatched` | `corporate_orders.requester_user_id` | event key |
 | `vendorCateringController.markCorporateDelivered` | `corporate.delivered` | `corporate_orders.requester_user_id` | event key |
 | `corporateController.confirmCorporateDelivery` | `corporate.delivery_confirmed` | active vendor managers and requester | event key |
+| `complaintController.createComplaint` | `support.case_submitted` | `complaint.user_id` | case-created event id |
+| `complaintController.addSupportCaseEvent` public reply only | `support.reply` | `complaint.user_id` | reply event id |
+| `complaintController.updateSupportCaseStatus` resolved transition | `support.resolved` | `complaint.user_id` | status event id |
 | Hardened `/email/order-confirmed` | `order.placed` | resolved `order.user_id` | `checkout` |
 | Hardened `/email/order-ready` | `order.ready_for_collection` | resolved `order.user_id` | `ready_for_collection` |
 
 The collection code is deliberately excluded from notification titles, bodies
 and contexts. Checkout context only carries server-owned order reference,
 vendor, collection slot time, item summaries, total and currency.
+Support notifications include only the case reference and subject; internal
+notes and staff claim/assignment events do not notify the employee.
 
 ## Dispatch and dedupe
 
@@ -213,6 +221,7 @@ Caller idempotency hints used today:
 | `cart.id` | `cart.expiring`, `cart.expired` | one reminder and one expiry notice per cart |
 | `corporate-decision` | `corporate.approved`, `corporate.rejected` | one decision notification per order |
 | `quote.id` | `corporate.quote_submitted` | one submission notice per quote |
+| case event id | `support.case_submitted`, `support.reply`, `support.resolved` | one notice per case event |
 | `quoteId` | `corporate.quote_rejected` | one decline notice per quote |
 | `orderId:quoteId` / `orderId:manual` | `corporate.reapproval_required` | one automatic or manually requested re-approval notice per order |
 | `ready_for_collection` | `order.ready_for_collection` (hardened email endpoint) | aligns the endpoint with the vendor status event |

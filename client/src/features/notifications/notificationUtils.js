@@ -10,6 +10,7 @@ const CATEGORY_LABELS = {
   vendor: 'Vendor',
   promotion: 'Promotion',
   account: 'Account',
+  support: 'Support',
   system: 'System',
 };
 

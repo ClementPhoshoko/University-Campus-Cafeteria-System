@@ -2,6 +2,7 @@ import {
   IconBell,
   IconBuildingStore,
   IconCreditCard,
+  IconHeadset,
   IconShieldCheck,
   IconShoppingBag,
   IconShoppingCart,
@@ -16,6 +17,7 @@ export const CATEGORY_ICONS = {
   vendor: IconBuildingStore,
   promotion: IconSpeakerphone,
   account: IconShieldCheck,
+  support: IconHeadset,
   system: IconBell,
 };
 

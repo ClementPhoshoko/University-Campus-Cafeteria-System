@@ -4,6 +4,7 @@ import { ApiError, mapDbError, sendError, sendInternalError } from '../utils/err
 import { respond } from '../utils/http.js';
 import { buildPagination, parsePagination } from '../utils/pagination.js';
 import { isUuid } from '../validators/vendorValidators.js';
+import { dispatchNotification } from '../services/notificationService.js';
 
 const db = () => supabaseAdmin;
 const CASE_STATUSES = ['open', 'assigned', 'in_review', 'resolved', 'closed', 'rejected'];
@@ -93,6 +94,22 @@ async function insertEvent({ caseId, actorId, eventType, visibility, body = '', 
   return data;
 }
 
+async function notifyCaseOwner(complaint, eventKey, dedupeKey) {
+  try {
+    await dispatchNotification({
+      userId: complaint.user_id,
+      eventKey,
+      dedupeKey,
+      context: {
+        caseReference: complaint.id.slice(0, 8).toUpperCase(),
+        subject: complaint.subject,
+      },
+    });
+  } catch (notificationError) {
+    console.error('[Notification] Support case notification failed:', notificationError);
+  }
+}
+
 export async function listComplaintCategories(req, res) {
   try {
     const { data, error } = await db().from('complaint_categories').select('id, name').eq('is_active', true).order('name', { ascending: true });
@@ -144,12 +161,13 @@ export async function createComplaint(req, res) {
     }).select('*').single();
     if (error) throw error;
 
-    await insertEvent({ caseId: complaint.id, actorId: userId, eventType: 'case_created', visibility: 'public', body: description });
+    const event = await insertEvent({ caseId: complaint.id, actorId: userId, eventType: 'case_created', visibility: 'public', body: description });
     await writeAudit(req, {
       action: 'INSERT', tableName: 'public.complaints', recordKey: complaint.id,
       newData: { subject, order_id: complaint.order_id, status: complaint.status },
       reason: 'Employee opened a support case', category: 'support',
     });
+    await notifyCaseOwner(complaint, 'support.case_submitted', event.id);
     return respond(req, res, { success: true, complaint }, { status: 201 });
   } catch (error) { return handleError(res, error); }
 }
@@ -286,6 +304,7 @@ export async function addSupportCaseEvent(req, res) {
       newData: { complaint_id: caseId, event_type: eventType, status: nextStatus },
       reason: eventType === 'reply' ? 'Support agent replied to a case' : 'Support agent added an internal case note', category: 'support',
     });
+    if (eventType === 'reply') await notifyCaseOwner(complaint, 'support.reply', event.id);
     return respond(req, res, { success: true, event, status: nextStatus }, { status: 201 });
   } catch (error) { return handleError(res, error); }
 }
@@ -302,6 +321,7 @@ export async function updateSupportCaseStatus(req, res) {
     const updated = await updateCase(caseId, { status, resolved_at: status === 'resolved' ? new Date().toISOString() : null });
     const event = await insertEvent({ caseId, actorId: req.user.id, eventType: 'status_change', visibility: 'public', body: `Case marked ${status.replace('_', ' ')}.`, oldData, newData: { status } });
     await writeAudit(req, { action: 'UPDATE', tableName: 'public.complaints', recordKey: caseId, oldData, newData: { status }, reason: 'Support case status changed', category: 'support' });
+    if (status === 'resolved') await notifyCaseOwner(complaint, 'support.resolved', event.id);
     return respond(req, res, { success: true, complaint: updated, event });
   } catch (error) { return handleError(res, error); }
 }

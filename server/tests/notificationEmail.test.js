@@ -146,6 +146,35 @@ test('cart events use their cart templates and only allow server-provided links'
   assert.match(unsafe[0].html, /href="\/cart"/);
 });
 
+test('support case notifications use the branded case template and escape case context', async () => {
+  for (const [eventKey, title] of [
+    ['support.case_submitted', 'Support case received'],
+    ['support.reply', 'Support replied to your case'],
+    ['support.resolved', 'Support case resolved'],
+  ]) {
+    const calls = [];
+    await sendNotificationEmail({
+      to: 'ada@example.com',
+      subject: title,
+      eventKey,
+      metadata: { actionPath: '/my-support' },
+      context: {
+        userName: 'Ada',
+        caseReference: 'AB12CD34',
+        subject: '<script>not markup</script>',
+      },
+    }, { sendEmail: captureSender(calls) });
+
+    assert.equal(calls[0].subject, title);
+    assert.match(calls[0].html, /main_logo\.png/);
+    assert.match(calls[0].html, /AB12CD34/);
+    assert.match(calls[0].html, /&lt;script&gt;not markup&lt;\/script&gt;/);
+    assert.doesNotMatch(calls[0].html, /<script>not markup<\/script>/);
+    assert.match(calls[0].html, /http:\/\/localhost:5173\/my-support/);
+    assert.match(calls[0].html, /View (support case|conversation)/);
+  }
+});
+
 test('missing template context and unknown events never throw or change the generic html', async () => {
   const calls = [];
   const generic = '<div>Service supplied message</div>';

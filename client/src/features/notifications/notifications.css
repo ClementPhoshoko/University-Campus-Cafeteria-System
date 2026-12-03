@@ -372,6 +372,11 @@
   background: var(--blue-100);
 }
 
+.notification-icon--support {
+  color: var(--blue-700);
+  background: var(--blue-100);
+}
+
 .notification-icon--promotion {
   color: var(--warning-700);
   background: var(--warning-50);
@@ -396,6 +401,11 @@
 [data-theme="dark"] .notification-icon--order,
 [data-theme="dark"] .notification-icon--cart,
 [data-theme="dark"] .notification-icon--vendor {
+  color: var(--blue-300);
+  background: var(--color-surface-subtle);
+}
+
+[data-theme="dark"] .notification-icon--support {
   color: var(--blue-300);
   background: var(--color-surface-subtle);
 }

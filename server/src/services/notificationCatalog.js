@@ -217,6 +217,36 @@ export const NOTIFICATION_EVENTS = Object.freeze({
     channels: ['in_app'],
     actionPath: orderPath,
   },
+  'support.case_submitted': {
+    eventKey: 'support.case_submitted',
+    category: 'support',
+    preferenceKey: 'transactional',
+    level: 'info',
+    titleTemplate: 'Support case received',
+    bodyTemplate: 'We received your support case "{subject}" (reference {caseReference}). Our team will follow up in the case conversation.',
+    channels: ['in_app', 'email'],
+    actionPath: '/my-support',
+  },
+  'support.reply': {
+    eventKey: 'support.reply',
+    category: 'support',
+    preferenceKey: 'transactional',
+    level: 'info',
+    titleTemplate: 'Support replied to your case',
+    bodyTemplate: 'A support team member replied to "{subject}" (reference {caseReference}). Sign in to view the conversation.',
+    channels: ['in_app', 'email'],
+    actionPath: '/my-support',
+  },
+  'support.resolved': {
+    eventKey: 'support.resolved',
+    category: 'support',
+    preferenceKey: 'transactional',
+    level: 'info',
+    titleTemplate: 'Support case resolved',
+    bodyTemplate: 'Your support case "{subject}" (reference {caseReference}) has been marked resolved. Reply to the case if you still need help.',
+    channels: ['in_app', 'email'],
+    actionPath: '/my-support',
+  },
   'cart.expiring': {
     eventKey: 'cart.expiring',
     category: 'cart',
@@ -368,6 +398,7 @@ const PUBLIC_CONTEXT_KEYS = new Set([
   'currency',
   'cartUrl',
   'subject',
+  'caseReference',
 ]);
 
 function publicItems(value) {

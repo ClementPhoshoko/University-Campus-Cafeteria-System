@@ -195,7 +195,7 @@ test('destructive notification actions use the vendor-style progress overlay', (
 });
 
 test('categories use the exact singular backend values', () => {
-  for (const category of ['order', 'payment', 'cart', 'vendor', 'promotion', 'account', 'system']) {
+  for (const category of ['order', 'payment', 'cart', 'vendor', 'promotion', 'account', 'support', 'system']) {
     assert.match(iconSource, new RegExp(`\\b${category}: Icon\\w+`));
     assert.equal(categoryLabel(category), category[0].toUpperCase() + category.slice(1));
     assert.match(cssSource, new RegExp(`\\.notification-icon--${category}\\b`));

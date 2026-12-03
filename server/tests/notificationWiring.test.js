@@ -37,6 +37,7 @@ const orderSource = sourceFor('../src/controllers/orderController.js');
 const vendorSource = sourceFor('../src/controllers/vendorOperationsController.js');
 const corporateSource = sourceFor('../src/controllers/corporateController.js');
 const emailSource = sourceFor('../src/controllers/emailController.js');
+const complaintSource = sourceFor('../src/controllers/complaintController.js');
 
 test('checkout dispatches order.placed from the authenticated user without leaking the collection code', () => {
   const body = exportedFunctionBody(orderSource, 'createOrder');
@@ -105,6 +106,28 @@ test('corporate approval decisions notify the requester with decision context', 
   assert.match(body, /orderReference/);
   assert.match(body, /vendorName/);
   assert.match(body, /comments/);
+});
+
+test('support case submission, public replies, and resolution notify the case owner', () => {
+  const helperStart = complaintSource.indexOf('async function notifyCaseOwner(');
+  assert.notEqual(helperStart, -1);
+  const helperEnd = complaintSource.indexOf('export async function listComplaintCategories', helperStart);
+  const helper = complaintSource.slice(helperStart, helperEnd);
+  assertBestEffortDispatch(helper, 'support case notification');
+  assert.match(helper, /userId: complaint\.user_id/);
+  assert.match(helper, /caseReference: complaint\.id\.slice/);
+  assert.match(helper, /subject: complaint\.subject/);
+  assert.doesNotMatch(helper, /description|order\./);
+
+  const create = exportedFunctionBody(complaintSource, 'createComplaint');
+  assert.match(create, /notifyCaseOwner\(complaint, 'support\.case_submitted', event\.id\)/);
+
+  const reply = exportedFunctionBody(complaintSource, 'addSupportCaseEvent');
+  assert.match(reply, /if \(eventType === 'reply'\) await notifyCaseOwner\(complaint, 'support\.reply', event\.id\)/);
+  assert.equal((reply.match(/notifyCaseOwner\(/g) || []).length, 1);
+
+  const status = exportedFunctionBody(complaintSource, 'updateSupportCaseStatus');
+  assert.match(status, /if \(status === 'resolved'\) await notifyCaseOwner\(complaint, 'support\.resolved', event\.id\)/);
 });
 
 test('notification service uses the rich email adapter and forwards template context', () => {
