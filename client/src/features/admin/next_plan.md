@@ -12,7 +12,7 @@ This plan covers unfinished admin pages and platform roles after the current ven
 - **Orders:** order list/detail and admin interventions use the API.
 - **Corporate catering:** approvals and the corporate finance report are integrated; finance has a separate approvals/report workspace.
 - **Audit logs:** `/admin/audit` uses the audit API with filtering and pagination.
-- **Support/Auditor workspace entry:** `/support` and `/audit` now have isolated platform-role guards, focused workspace shells, responsive navigation, and role-specific landing pages. These shells do not yet expose case or audit data.
+- **Support/Auditor workspaces:** `/support` and `/audit` have isolated platform-role guards and responsive navigation. Support uses the scoped case workspace; Auditor now has a read-only, searchable and paginated audit-log feed. Approved operational/report views remain pending.
 
 ### Incomplete or still demo-driven
 
@@ -21,7 +21,7 @@ This plan covers unfinished admin pages and platform roles after the current ven
 - **Complaints and support cases:** cases extend the existing `complaints` table with priority, response timestamps and a public/internal `complaint_events` timeline. Employee create/list/detail/reply APIs, the assigned Support queue and admin triage APIs are implemented. Employee order detail and “My support cases”, Support desk, and Admin case list/detail now use live API data. Apply migrations 043 and 044 in order and verify role boundaries against the target database.
 - **Announcements:** list/detail pages use static demo data. A database table is present in the base schema, but there is no admin announcement API/controller connecting the page to stored announcements or delivery outcomes.
 - **Settings/configuration:** `AdminSettingsPage.jsx` reads static settings, fee rules, tax rates, feature flags, and other sections from `adminMockData.js`. There are configuration tables and admin database policies, but no matching admin configuration API/controller. The documented `PATCH /admin/configuration` endpoint is not implemented.
-- **Auditor role:** the isolated `/audit` workspace shell is available, but it has no auditor-specific read-only audit API. The live audit page remains admin-guarded.
+- **Auditor role:** the `/audit` workspace reads audit-log summaries through an auditor-only endpoint. Approved operational/report views and end-to-end role-boundary verification remain pending.
 - **Platform-role onboarding:** Admin → Users & Roles supports time-limited, single-use Support/Auditor invitations, account creation or sign-in, acceptance, and revocation. The acceptance page routes accepted users to their role workspace. Finance/admin invitation remains on the separately controlled provisioning process.
 - **API documentation:** `README.md` still describes some dashboard, report, and configuration APIs as planned and should be updated as these phases ship. It also lists support endpoints without corresponding server routes.
 
@@ -29,12 +29,12 @@ This plan covers unfinished admin pages and platform roles after the current ven
 
 - **Admin:** full administration workspace and admin APIs.
 - **Finance:** corporate approvals and corporate report; no user, vendor, campus, settings, or general admin access.
-- **Support:** future case queue and case-scoped order context/actions only; no admin configuration or finance actions.
-- **Auditor:** future read-only audit views only; no operational mutations.
+- **Support:** assigned case queue and case-scoped order context/actions only; no admin configuration or finance actions.
+- **Auditor:** read-only audit-log summaries; no operational mutations. Approved report access is not yet exposed.
 - **Identity onboarding:** Support and Auditor identities use the dedicated single-use invitation flow; Finance/Admin provisioning remains separately controlled. Vendor roles remain membership-derived.
 - **Vendor staff/manager:** remain membership-derived and vendor-scoped. **Catering requester/employee:** remain in employee routes and corporate requester APIs.
 
-The admin, finance, support, and auditor route policies are expressed in `client/src/components/auth/roleAccessPolicy.js`. Support and auditor have isolated frontend route guards and workspace shells. Migration `043_platform_staff_data_scope.sql` narrows direct Supabase reads to assigned support cases/order context and auditor audit/security events; apply and verify it before relying on those database boundaries. Support case APIs are implemented; auditor APIs remain unimplemented. The existing live audit tool remains at `/admin/audit` for admins until read-only auditor API access is implemented.
+The admin, finance, support, and auditor route policies are expressed in `client/src/components/auth/roleAccessPolicy.js`. Support and auditor have isolated frontend route guards and workspace shells. Migration `043_platform_staff_data_scope.sql` narrows direct Supabase reads to assigned support cases/order context and auditor audit/security events; apply and verify it before relying on those database boundaries. The auditor feed uses a dedicated auditor-guarded API and omits change values and network identifiers from its response. Approved report APIs are not implemented. Admins continue to use `/admin/audit` for the full audit log.
 
 ## Delivery plan
 
@@ -93,8 +93,10 @@ MVP case design: extend `complaints` as the single case record; do not create a 
 
 ### 6. Finish auditor workspace and cross-role review
 
-- [ ] Connect the auditor workspace to read-only audit events and approved operational/report views.
-- [ ] Add audit filters and exports only if the audit policy permits them; record export access where required.
+- [x] Connect the auditor workspace to read-only audit-log summaries through a dedicated auditor-only API, with search, action filtering, and pagination.
+- [ ] Define and connect approved operational/report views using read-only data scopes.
+- [ ] Add further audit filters or exports only if the audit policy permits them; record export access where required.
+- [ ] Verify the auditor API and direct database access against the target database, including denial of operational reads and write actions.
 - [ ] Confirm auditor cannot access user/role mutation, vendor mutation, settings, announcements publishing, order intervention, or approval actions.
 - [ ] Review navigation, loading/empty/error states, responsive behavior, and keyboard/accessibility behavior across admin, finance, support, and auditor workspaces.
 - [ ] Update `README.md`, OpenAPI documentation, and role/access documentation so they describe only implemented endpoints and capabilities.
