@@ -1387,6 +1387,14 @@ PATCH  /admin/configuration
 
 The corporate report is live at `GET /corporate/report`. Admin/finance can download its audited CSV from `GET /corporate/report/export`; Admin → Reports keeps mock-data tabs non-exportable.
 
+### Next steps: admin and platform workspaces
+
+1. **Finish role-boundary verification.** Recheck direct URLs and API authorization with an Auditor-only account. Confirm implemented admin/finance surfaces redirect or deny access in the UI and return `403` from protected APIs. Settings and Announcements remain demo-driven, so verify their frontend guards now and defer API checks until those APIs are implemented.
+2. **Complete Auditor workspace QA.** Review loading, empty and error states, responsive layouts, and keyboard accessibility across the audit feed and operational reports.
+3. **Connect Announcements.** Define lifecycle, targeting, supported delivery channels, publishing permissions, retries, and audit behavior; then implement the APIs and replace demo data.
+4. **Connect platform configuration.** Identify active settings and their consumers, then add validated, audited persistence and connect the settings UI.
+5. **Replace demo dashboard and standard reports.** Define metric/timezone semantics, implement authorized live aggregation, and replace mock dashboard, sales, vendor, demand/wastage, and peak-period data.
+
 ---
 
 # 16. Swagger / OpenAPI Plan
