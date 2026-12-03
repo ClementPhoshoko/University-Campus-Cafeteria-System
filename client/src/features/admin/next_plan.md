@@ -12,7 +12,7 @@ This plan covers unfinished admin pages and platform roles after the current ven
 - **Orders:** order list/detail and admin interventions use the API.
 - **Corporate catering:** approvals and the corporate finance report are integrated; finance has a separate approvals/report workspace.
 - **Audit logs:** `/admin/audit` uses the audit API with filtering and pagination.
-- **Support/Auditor workspaces:** `/support` and `/audit` have isolated platform-role guards and responsive navigation. Support uses the scoped case workspace; Auditor has a read-only audit-log feed and approved operational aggregate reports with audited CSV exports. Apply migration `045_auditor_operational_reports.sql` before the RPC-backed report page can load.
+- **Support/Auditor workspaces:** `/support` and `/audit` have isolated platform-role guards and responsive navigation. Support uses the scoped case workspace; Auditor has a read-only audit-log feed and approved operational aggregate reports with audited CSV exports. The user applied migration `045_auditor_operational_reports.sql` and confirmed the report loads successfully.
 
 ### Incomplete or still demo-driven
 
@@ -21,7 +21,7 @@ This plan covers unfinished admin pages and platform roles after the current ven
 - **Complaints and support cases:** cases extend the existing `complaints` table with priority, response timestamps and a public/internal `complaint_events` timeline. Employee create/list/detail/reply APIs, the assigned Support queue and admin triage APIs are implemented. Employee order detail and “My support cases”, Support desk, and Admin case list/detail now use live API data. Apply migrations 043 and 044 in order and verify role boundaries against the target database.
 - **Announcements:** list/detail pages use static demo data. A database table is present in the base schema, but there is no admin announcement API/controller connecting the page to stored announcements or delivery outcomes.
 - **Settings/configuration:** `AdminSettingsPage.jsx` reads static settings, fee rules, tax rates, feature flags, and other sections from `adminMockData.js`. There are configuration tables and admin database policies, but no matching admin configuration API/controller. The documented `PATCH /admin/configuration` endpoint is not implemented.
-- **Auditor role:** the `/audit` workspace reads audit-log summaries and operational aggregates through auditor-only endpoints. The report RPC depends on migration `045_auditor_operational_reports.sql`, which still needs to be applied and verified against Supabase.
+- **Auditor role:** the `/audit` workspace reads audit-log summaries and operational aggregates through auditor-only endpoints. The user applied migration `045_auditor_operational_reports.sql` and verified report generation in Supabase; broader cross-role access checks remain.
 - **Platform-role onboarding:** Admin → Users & Roles supports time-limited, single-use Support/Auditor invitations, account creation or sign-in, acceptance, and revocation. The acceptance page routes accepted users to their role workspace. Finance/admin invitation remains on the separately controlled provisioning process.
 - **API documentation:** `README.md` still describes some dashboard, report, and configuration APIs as planned and should be updated as these phases ship. It also lists support endpoints without corresponding server routes.
 
@@ -103,7 +103,7 @@ MVP case design: extend `complaints` as the single case record; do not create a 
 - [x] Add CSV exports for approved reports and record each export in the audit log.
 - [x] Add an audited CSV export for the live Admin → Reports → Corporate report; keep mock-data tabs non-exportable.
 - [x] Add Auditor → Operational reports navigation and document auditor/corporate export endpoints.
-- [ ] Apply migration `045_auditor_operational_reports.sql` and verify the reports against the target Supabase database.
+- [x] Apply migration `045_auditor_operational_reports.sql` and verify report generation against the target Supabase database (confirmed by the user).
 - [x] Confirm an invited Auditor can load the audit-log feed (confirmed by the user).
 - [x] Confirm Auditor access to operational data is denied (confirmed by the user).
 - [x] Confirm Auditor cannot perform administrative mutations (confirmed by the user).
