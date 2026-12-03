@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { IconChevronLeft, IconRefresh, IconUserCheck } from '@tabler/icons-react';
+import { IconChevronLeft, IconHeadset, IconLock, IconRefresh, IconUserCheck, IconUserCircle } from '@tabler/icons-react';
 import Breadcrumb from '../../components/ui/Breadcrumb.jsx';
 import AdminDropdown from '../../components/ui/AdminDropdown.jsx';
 import { useAuth } from '../../hooks/useAuth.js';
@@ -49,13 +49,56 @@ export default function AdminComplaintDetail() {
     } catch (saveError) { setError(saveError.message || 'Could not save case changes.'); }
     finally { setBusy(false); }
   };
+  const conversationEvents = events.filter((item) => item.event_type !== 'case_created');
   if (loading) return <div className="admin-live-case-detail-skeleton" role="status" aria-label="Loading support case"><i/><i/><i/><i/><i/></div>;
   if (!complaint) return <div className="admin-live-case-message" role="alert">{error || 'Support case not found.'}<Link to="/admin/complaints" className="admin-action"><IconChevronLeft size={14}/> Back to cases</Link></div>;
   return <div className="admin-order-detail admin-live-case-detail">
     <Breadcrumb homeLabel="Dashboard" homeTo="/admin" items={[{ label: 'Support cases', to: '/admin/complaints' }, { label: complaint.subject }]} />
-    <header className="admin-live-case-hero"><div><span>Case {complaint.id.slice(0,8).toUpperCase()} · {complaint.complaint_categories?.name || 'General support'}</span><h1>{complaint.subject}</h1><p>{complaint.description}</p><div><span>Opened {date(complaint.created_at)}</span>{complaint.order && <span>Order {complaint.order.order_reference || complaint.order.order_number || ''} · {complaint.order.vendor?.name || 'Vendor'}</span>}</div></div><button className="admin-action" type="button" onClick={loadDetail} disabled={loading}><IconRefresh size={14}/> Refresh</button></header>
+    <header className="admin-live-case-hero">
+      <div className="admin-live-case-hero__content">
+        <div className="admin-live-case-hero__eyebrow">
+          <span>Case {complaint.id.slice(0, 8).toUpperCase()}</span>
+          <span>{complaint.complaint_categories?.name || 'General support'}</span>
+        </div>
+        <h1>{complaint.subject}</h1>
+        <p>{complaint.description}</p>
+        <div className="admin-live-case-hero__meta">
+          <span><strong>Opened</strong>{date(complaint.created_at)}</span>
+          {complaint.order && <span><strong>Order</strong>{complaint.order.order_reference || complaint.order.order_number || ''} · {complaint.order.vendor?.name || 'Vendor'}</span>}
+        </div>
+      </div>
+      <div className="admin-live-case-hero__actions">
+        <span className={`admin-live-case-hero__status admin-live-case-hero__status--${['resolved', 'closed'].includes(complaint.status) ? 'resolved' : complaint.status === 'rejected' ? 'rejected' : 'active'}`}>{label(complaint.status)}</span>
+        <button className="admin-action" type="button" onClick={loadDetail} disabled={loading}><IconRefresh size={14} /> Refresh</button>
+      </div>
+    </header>
     {error && <p className="admin-live-case-message" role="alert">{error}</p>}{notice && <p className="admin-live-case-notice" role="status">{notice}</p>}
-    <div className="admin-live-case-detail-grid"><section className="admin-card admin-live-case-thread"><header className="admin-card__head"><div><span className="admin-card__eyebrow">Case history</span><h2 className="admin-card__title">Conversation and internal activity</h2></div></header><div className="admin-live-case-events"><article><small>{complaint.customer?.full_name || complaint.customer?.email || 'Employee'} · {date(complaint.created_at)}</small><p>{complaint.description}</p></article>{events.filter((item) => item.event_type !== 'case_created').map((item) => <article key={item.id} className={item.visibility === 'internal' ? 'is-internal' : ''}><small>{item.visibility === 'internal' ? 'Internal activity' : 'Public reply / update'} · {date(item.created_at)}</small><p>{item.body || label(item.event_type)}</p></article>)}{!events.length && <p className="admin-live-case-meta">No replies or updates yet.</p>}</div></section>
+    <div className="admin-live-case-detail-grid"><section className="admin-card admin-live-case-thread">
+      <header className="admin-card__head">
+        <div><span className="admin-card__eyebrow">Case history</span><h2 className="admin-card__title">Conversation</h2></div>
+        <span className="admin-live-case-thread__count">{conversationEvents.length + 1} {conversationEvents.length === 0 ? 'message' : 'messages'}</span>
+      </header>
+      <div className="admin-live-case-events" aria-label="Conversation messages">
+        <article className="admin-live-case-event is-employee">
+          <div><strong><span className="admin-live-case-event__avatar admin-live-case-event__avatar--customer"><IconUserCircle size={20} stroke={1.8} aria-hidden="true" /></span>{complaint.customer?.full_name || 'Employee'}</strong><time>{date(complaint.created_at)}</time></div>
+          <p>{complaint.description}</p>
+        </article>
+        {conversationEvents.map((item) => {
+          const isInternal = item.visibility === 'internal';
+          const isEmployee = item.actor_user_id === complaint.user_id;
+          return <article key={item.id} className={`admin-live-case-event${isInternal ? ' is-internal' : isEmployee ? ' is-employee' : ' is-support'}`}>
+            <div><strong>
+              <span className={`admin-live-case-event__avatar admin-live-case-event__avatar--${isInternal ? 'internal' : isEmployee ? 'customer' : 'support'}`}>
+                {isInternal ? <IconLock size={18} stroke={1.8} aria-hidden="true" /> : isEmployee ? <IconUserCircle size={20} stroke={1.8} aria-hidden="true" /> : <IconHeadset size={20} stroke={1.8} aria-hidden="true" />}
+              </span>
+              {isInternal ? 'Internal note' : isEmployee ? (complaint.customer?.full_name || 'Employee') : 'Support team'}
+            </strong><time>{date(item.created_at)}</time></div>
+            <p>{item.body || label(item.event_type)}</p>
+          </article>;
+        })}
+        {!conversationEvents.length && <p className="admin-live-case-meta">No replies or updates yet.</p>}
+      </div>
+    </section>
       <aside className="admin-card admin-live-case-controls"><header className="admin-card__head"><div><span className="admin-card__eyebrow">Case management</span><h2 className="admin-card__title">Owner and outcome</h2></div></header><div className="admin-live-case-customer"><IconUserCheck size={18}/><div><strong>{complaint.customer?.full_name || 'Employee'}</strong><span>{complaint.customer?.email || complaint.customer?.employee_number || ''}</span></div></div><form onSubmit={save}><AdminDropdown label="Assigned support agent" placeholder="Unassigned" options={agents.map((agent) => ({ value: agent.id, label: agent.full_name || agent.email }))} value={assignedTo} onChange={setAssignedTo} /><AdminDropdown label="Status" options={STATUSES.map((value) => ({ value, label: label(value) }))} value={status} onChange={setStatus} /><AdminDropdown label="Priority" options={PRIORITIES.map((value) => ({ value, label: label(value) }))} value={priority} onChange={setPriority} /><label className="admin-live-case-field">Resolution notes<textarea className="admin-input" rows={4} maxLength={4000} value={resolution} onChange={(event) => setResolution(event.target.value)} placeholder="Record the outcome or next steps." /></label><button className="admin-action admin-action--approve" type="submit" disabled={busy}>{busy ? 'Saving…' : 'Save changes'}</button></form></aside></div>
   </div>;
 }
