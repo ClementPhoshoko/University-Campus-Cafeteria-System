@@ -77,12 +77,25 @@ MVP case design: extend `complaints` as the single case record; do not create a 
 
 ### 4. Connect platform configuration
 
-- [ ] Inventory configuration tables and identify which settings are active inputs to checkout, fee calculation, tax, cancellation, notifications, and feature availability.
-- [ ] Define validation, effective dates, safe defaults, and whether each setting is global, site-scoped, or vendor-scoped.
-- [ ] Implement read/update APIs with server-side validation, admin-only authorization, audit records, and conflict handling.
-- [ ] Connect the settings screen to persisted configuration; do not display mock settings as if they are active.
-- [ ] Make changes take effect in the services that consume the settings, with clear preview/confirmation for high-impact changes.
-- [ ] Verify that failed or invalid updates leave active configuration unchanged and that each successful change is auditable.
+- [x] Inventory configuration tables, current UI, API routes, and server consumers. Current findings:
+  - `fee_rules` is the only general settings area found with a live runtime consumer. `calculateServiceFee` reads active service-fee rules during cart, order, and corporate-order calculations. The schema supports platform, site, and vendor-location scope and effective dates. The calculator currently prefers the most specific scope, then the **higher** priority number, then the newest `active_from`; the Settings UI says lower priority numbers win. Resolve this contract and reconcile existing rows before enabling rule editing. Delivery and processing fee types exist in the table but have no consumers found in the server search.
+  - `tax_rates` supports optional site scope and effective dates, but no tax-rate consumer was found. Order tax is persisted as an amount; corporate quotes also persist vendor-entered tax. Define tax-inclusive/exclusive behavior, taxable base, rounding, and quote treatment before making this table active.
+  - `cancellation_rules` is one row per vendor location and stores cutoff, post-payment eligibility, refund percentage, and admin override. No consumer was found. Existing cancellation/refund flows must be mapped and connected before these values are presented as effective policy.
+  - `platform_settings` is generic JSON with no key registry or runtime consumer found. Mock keys such as ordering lead time, basket limit, MFA requirement, support contacts, and timezone must each be registered with a type, validation, scope, default, and named consumer before they can be edited.
+  - `feature_flags` supports global/site/vendor scope and rollout percentage; no runtime consumer was found. Define flag evaluation and stable user/vendor bucketing before exposing rollout controls.
+  - `notification_templates` has an event-key schema and admin RLS policies. The admin page is mock-driven; notification delivery uses the server notification catalog and channel-specific senders. Map template keys to actual send paths and supported channels before enabling template edits.
+  - `maintenance_windows` stores an active time range and has an authenticated read policy; no enforcement or user-facing status consumer was found. Define which service behavior and status surfaces a window controls before scheduling is enabled.
+  - The Admin Settings screen reads mock constants for all sections. Its edit/create/export/audit controls are not connected to an admin configuration API. Admin-only RLS policies exist for several tables, but there is no matching admin configuration route/controller. RLS alone is not the API, validation, audit, or conflict contract.
+- [ ] Define the runtime contract for each setting before implementation: type/schema, validation limits, default/fallback, scope precedence, effective-time semantics/timezone, and whether existing orders retain their captured amounts/policy. Do not add a generic unrestricted JSON write endpoint.
+- [ ] Resolve fee-rule selection semantics against current data. Keep specificity precedence explicit; decide priority direction and deterministic tie-breaking, correct the UI copy, and ensure financial previews show old/new totals for representative carts before activating changes. Preserve the current 5% service-fee fallback only until an explicit migration/product decision replaces it.
+- [ ] Implement configuration as staged slices, each with admin-only read/write APIs, input validation, audit records containing actor/reason/old/new values, optimistic concurrency (`updated_at` or version), and no partial writes on failure:
+  1. **Fee rules:** first candidate because service-fee rules are already consumed. Restrict initial editing to `service_fee`; defer delivery/processing fee types until their calculation and payment ownership are defined.
+  2. **Cancellation rules:** only after the cancellation/refund flow and authority model are specified; vendor-location scope is already represented in the schema.
+  3. **Tax rates:** only after the tax calculation contract is agreed and applied consistently to cart/order/corporate paths.
+  4. **Notification templates, feature flags, maintenance windows, and platform settings:** each becomes eligible only after its registered keys/events, consumers, scopes, and safe fallbacks are documented and implemented.
+- [ ] Connect only implemented slices in the Settings screen. Replace mock values with API loading, empty/error states, validation feedback, and persisted success state. Label deferred/non-runtime sections clearly as unavailable; never display demo values as active configuration.
+- [ ] For changes affecting checkout, payment, cancellation, or service availability, show an impact preview and require explicit confirmation. Effective changes must not rewrite amounts or decisions on already-created orders; store the applied values on the order/quote where required.
+- [ ] Verify invalid and stale writes leave configuration unchanged, successful changes produce attributable audit rows, role checks deny non-admin callers, effective dates/scope precedence behave as documented, and each setting changes its real consumer. Compare checkout totals and cancellation outcomes against known examples before rollout.
 
 ### 5. Replace demo dashboard and standard reports
 
