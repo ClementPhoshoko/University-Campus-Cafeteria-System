@@ -405,6 +405,18 @@ export function updateAdminServiceFeeRule(token, ruleId, payload, options) {
   return adminRequest(`/admin/configuration/service-fees/${ruleId}`, { method: 'PATCH', token, body: payload, ...options });
 }
 
+export function listAdminCancellationRules(token, options) {
+  return adminRequest('/admin/configuration/cancellations', { token, ...options });
+}
+
+export function createAdminCancellationRule(token, payload, options) {
+  return adminRequest('/admin/configuration/cancellations', { method: 'POST', token, body: payload, ...options });
+}
+
+export function updateAdminCancellationRule(token, locationId, payload, options) {
+  return adminRequest(`/admin/configuration/cancellations/${locationId}`, { method: 'PATCH', token, body: payload, ...options });
+}
+
 export function createCatalogueMetadata(token, payload, options) {
   return adminRequest('/admin/catalogue-metadata', { method: 'POST', token, body: payload, ...options });
 }

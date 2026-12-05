@@ -8,6 +8,42 @@ test('service-fee configuration endpoints are protected by the admin router boun
   assert.match(routes, /get\('\/admin\/configuration\/service-fees', listAdminServiceFeeRules\)/);
   assert.match(routes, /post\('\/admin\/configuration\/service-fees', saveAdminServiceFeeRule\)/);
   assert.match(routes, /patch\('\/admin\/configuration\/service-fees\/:ruleId', saveAdminServiceFeeRule\)/);
+  assert.match(routes, /get\('\/admin\/configuration\/cancellations', listAdminCancellationRules\)/);
+  assert.match(routes, /post\('\/admin\/configuration\/cancellations', saveAdminCancellationRule\)/);
+  assert.match(routes, /patch\('\/admin\/configuration\/cancellations\/:vendorLocationId', saveAdminCancellationRule\)/);
+});
+
+test('vendor location options use existing building and campus labels from the schema', async () => {
+  const controller = await readFile(new URL('../src/controllers/adminConfigurationController.js', import.meta.url), 'utf8');
+  assert.match(controller, /buildings\(name\), sites\(name\)/);
+  assert.doesNotMatch(controller, /vendor_locations'\)\.select\('id, name/);
+  assert.match(controller, /item\.buildings\?\.name, item\.sites\?\.name/);
+});
+
+test('cancellation policy is enforced by one transactional customer/admin cancellation service', async () => {
+  const migration = await readFile(new URL('../src/docs/migrations/047_admin_cancellation_configuration.sql', import.meta.url), 'utf8');
+  const service = await readFile(new URL('../src/services/cancellationPolicy.js', import.meta.url), 'utf8');
+  const orderController = await readFile(new URL('../src/controllers/orderController.js', import.meta.url), 'utf8');
+  const vendorController = await readFile(new URL('../src/controllers/vendorController.js', import.meta.url), 'utf8');
+  assert.match(migration, /create or replace function public\.cancel_order_with_policy/);
+  assert.match(migration, /create or replace function public\.save_admin_cancellation_rule/);
+  assert.match(migration, /CANCELLATION_CUTOFF_PASSED/);
+  assert.match(migration, /PAID_CANCELLATION_DISABLED/);
+  assert.match(migration, /insert into public\.refunds[\s\S]*?'pending'/);
+  assert.doesNotMatch(migration, /payment_status\s*=\s*'refunded'/);
+  assert.match(service, /cancel_order_with_policy/);
+  assert.match(orderController, /cancelOrderWithPolicy/);
+  assert.match(vendorController, /cancelOrderWithPolicy/);
+});
+
+test('settings page exposes cancellation controls through the persisted admin API', async () => {
+  const page = await readFile(new URL('../../client/src/features/admin/AdminSettingsPage.jsx', import.meta.url), 'utf8');
+  const api = await readFile(new URL('../../client/src/services/adminApi.js', import.meta.url), 'utf8');
+  assert.match(page, /Cancellation rules/);
+  assert.match(page, /default_refund_percentage/);
+  assert.match(page, /createAdminCancellationRule/);
+  assert.match(page, /updateAdminCancellationRule/);
+  assert.match(api, /\/admin\/configuration\/cancellations/);
 });
 
 test('service-fee persistence migration versions writes and commits audit data in the same transaction', async () => {

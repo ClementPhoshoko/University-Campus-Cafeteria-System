@@ -20,7 +20,12 @@ import {
   listSupportAgents,
   updateAdminComplaint,
 } from '../controllers/complaintController.js';
-import { listAdminServiceFeeRules, saveAdminServiceFeeRule } from '../controllers/adminConfigurationController.js';
+import {
+  listAdminCancellationRules,
+  listAdminServiceFeeRules,
+  saveAdminCancellationRule,
+  saveAdminServiceFeeRule,
+} from '../controllers/adminConfigurationController.js';
 
 const adminRouter = Router();
 
@@ -40,6 +45,9 @@ adminRouter.patch('/admin/catalogue-metadata/:type/:id', updateCatalogueMetadata
 adminRouter.get('/admin/configuration/service-fees', listAdminServiceFeeRules);
 adminRouter.post('/admin/configuration/service-fees', saveAdminServiceFeeRule);
 adminRouter.patch('/admin/configuration/service-fees/:ruleId', saveAdminServiceFeeRule);
+adminRouter.get('/admin/configuration/cancellations', listAdminCancellationRules);
+adminRouter.post('/admin/configuration/cancellations', saveAdminCancellationRule);
+adminRouter.patch('/admin/configuration/cancellations/:vendorLocationId', saveAdminCancellationRule);
 adminRouter.get('/admin/complaints', listAdminComplaints);
 adminRouter.get('/admin/support-agents', listSupportAgents);
 adminRouter.get('/admin/complaints/:caseId', getAdminComplaint);

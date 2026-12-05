@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { IconAdjustments, IconAlertCircle, IconBan, IconBell, IconBolt, IconBuilding, IconCheck, IconChevronDown, IconClock, IconHistory, IconPlus, IconRefresh, IconSettings, IconShieldCheck, IconTools, IconX } from '@tabler/icons-react';
 import { useAuth } from '../../hooks/useAuth.js';
-import { createAdminServiceFeeRule, listAdminServiceFeeRules, listAuditLogs, updateAdminServiceFeeRule } from '../../services/adminApi.js';
+import { createAdminCancellationRule, createAdminServiceFeeRule, listAdminCancellationRules, listAdminServiceFeeRules, listAuditLogs, updateAdminCancellationRule, updateAdminServiceFeeRule } from '../../services/adminApi.js';
 
 const SECTIONS = [
   { id: 'fees', label: 'Fees & tax', icon: IconAdjustments, active: true },
   { id: 'general', label: 'General', icon: IconSettings },
-  { id: 'cancellations', label: 'Cancellations', icon: IconBan },
+  { id: 'cancellations', label: 'Cancellations', icon: IconBan, active: true },
   { id: 'features', label: 'Features', icon: IconBolt },
   { id: 'notifications', label: 'Notifications', icon: IconBell },
   { id: 'maintenance', label: 'Maintenance', icon: IconTools },
@@ -90,9 +90,59 @@ function FeeRuleModal({ rule, sites, locations, onClose, onSaved }) {
   </section></div>;
 }
 
+const DEFAULT_CANCELLATION_RULE = { cutoff_minutes_before_collection: 15, allow_cancel_after_payment: true, default_refund_percentage: 100, admin_override_allowed: false };
+
+function CancellationRuleModal({ location, onClose, onSaved }) {
+  const { session } = useAuth();
+  const initialRule = location.rule || DEFAULT_CANCELLATION_RULE;
+  const [form, setForm] = useState({ ...initialRule, reason: '' });
+  const [confirmed, setConfirmed] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+  const isEditing = Boolean(location.rule);
+  const set = (key, value) => setForm((current) => ({ ...current, [key]: value }));
+  const submit = async (event) => {
+    event.preventDefault();
+    setError('');
+    if (!confirmed) { setError('Confirm that you reviewed the cancellation and refund behavior.'); return; }
+    setSaving(true);
+    const payload = {
+      cutoff_minutes_before_collection: Number(form.cutoff_minutes_before_collection),
+      allow_cancel_after_payment: form.allow_cancel_after_payment,
+      default_refund_percentage: Number(form.default_refund_percentage),
+      admin_override_allowed: form.admin_override_allowed,
+      reason: form.reason,
+      expected_updated_at: location.rule?.updated_at,
+      vendor_location_id: location.id,
+    };
+    try {
+      const result = isEditing
+        ? await updateAdminCancellationRule(session?.access_token, location.id, payload)
+        : await createAdminCancellationRule(session?.access_token, payload);
+      onSaved(result.rule);
+    } catch (saveError) {
+      setError(saveError.message || 'Could not save the cancellation rule.');
+    } finally { setSaving(false); }
+  };
+  return <div className="config-modal" role="presentation"><button className="config-modal__scrim" onClick={onClose} aria-label="Close cancellation rule dialog" /><section className="config-modal__panel" role="dialog" aria-modal="true" aria-labelledby="cancellation-modal-title">
+    <header className="config-modal__header"><div><span className="config-eyebrow">Cancellation policy · {location.vendor_name}</span><h2 id="cancellation-modal-title">{isEditing ? 'Edit cancellation rule' : 'Configure cancellation rule'}</h2><p>{location.location_name}. These settings apply to new cancellation requests for this location.</p></div><button type="button" className="config-icon-button" onClick={onClose} aria-label="Close dialog"><IconX size={18} /></button></header>
+    <form className="config-form" onSubmit={submit}><div className="config-form__grid">
+      <label className="config-field"><span className="config-field__label">Cancellation cutoff <i>*</i></span><span className="config-input-suffix"><input className="config-control" type="number" min="0" max="1440" step="1" value={form.cutoff_minutes_before_collection} onChange={(event) => set('cutoff_minutes_before_collection', event.target.value)} placeholder="15" required /><span>minutes</span></span><small className="config-field__hint">Customers can cancel until this many minutes before collection.</small></label>
+      <label className="config-field"><span className="config-field__label">Customer cancellations after payment</span><span className="config-select-wrap"><select className="config-control" value={String(form.allow_cancel_after_payment)} onChange={(event) => set('allow_cancel_after_payment', event.target.value === 'true')}><option value="true">Allowed · create pending refund</option><option value="false">Not allowed</option></select><IconChevronDown size={15} /></span><small className="config-field__hint">Pending refunds require manual processing; the app will not mark payment as refunded automatically.</small></label>
+      <label className="config-field"><span className="config-field__label">Default refund</span><span className="config-input-suffix"><input className="config-control" type="number" min="0" max="100" step="0.01" value={form.default_refund_percentage} onChange={(event) => set('default_refund_percentage', event.target.value)} placeholder="100" required /><span>%</span></span><small className="config-field__hint">Applied to the paid order total when a pending refund is created.</small></label>
+      <label className="config-field"><span className="config-field__label">Admin override</span><span className="config-select-wrap"><select className="config-control" value={String(form.admin_override_allowed)} onChange={(event) => set('admin_override_allowed', event.target.value === 'true')}><option value="false">Disabled · follow this policy</option><option value="true">Allowed · admins can bypass cutoff and payment restriction</option></select><IconChevronDown size={15} /></span><small className="config-field__hint">Overrides never change the configured refund percentage.</small></label>
+      <label className="config-field config-field--wide"><span className="config-field__label">Reason for change <i>*</i></span><textarea className="config-control config-control--textarea" value={form.reason} onChange={(event) => set('reason', event.target.value)} minLength={8} maxLength={500} rows={3} placeholder="Explain why this location’s cancellation policy is changing…" required /><small className="config-field__hint">Saved with administrator identity and before/after values in the audit log.</small></label>
+    </div>
+    <div className="config-impact"><span className="config-impact__icon"><IconClock size={17} /></span><div><strong>Policy preview for a paid R100.00 order</strong><p>A customer cancellation allowed by this rule would create a pending manual refund of <b>{money(100 * Number(form.default_refund_percentage || 0) / 100)}</b>. The payment remains recorded as paid until the refund is processed.</p></div></div>
+    <label className="config-confirm"><input type="checkbox" checked={confirmed} onChange={(event) => setConfirmed(event.target.checked)} /><span>I reviewed the cancellation cutoff, permissions and refund outcome.</span></label>
+    {error && <div className="config-error" role="alert"><IconAlertCircle size={16} />{error}</div>}
+    <footer className="config-modal__footer"><button type="button" className="admin-action" onClick={onClose} disabled={saving}>Cancel</button><button type="submit" className="admin-action admin-action--approve" disabled={saving || !confirmed}>{saving ? 'Saving…' : isEditing ? 'Save cancellation rule' : 'Create cancellation rule'}</button></footer></form>
+  </section></div>;
+}
+
 export default function AdminSettingsPage() {
   const { session } = useAuth();
-  const [data, setData] = useState({ rules: [], sites: [], vendorLocations: [] });
+  const [data, setData] = useState({ rules: [], sites: [], vendorLocations: [], cancellationLocations: [] });
   const [logs, setLogs] = useState([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
@@ -100,18 +150,21 @@ export default function AdminSettingsPage() {
   const [scope, setScope] = useState('all');
   const [status, setStatus] = useState('all');
   const [editing, setEditing] = useState(undefined);
+  const [editingCancellation, setEditingCancellation] = useState(undefined);
   const [saveNotice, setSaveNotice] = useState('');
 
   const load = useCallback(async () => {
     if (!session?.access_token) return;
     setLoading(true); setLoadError('');
     try {
-      const [configuration, audit] = await Promise.all([
+      const [configuration, cancellationConfig, feeAudit, cancellationAudit] = await Promise.all([
         listAdminServiceFeeRules(session.access_token),
-        listAuditLogs(session.access_token, { page: 1, limit: 6, table_name: 'public.fee_rules' }),
+        listAdminCancellationRules(session.access_token),
+        listAuditLogs(session.access_token, { page: 1, limit: 8, table_name: 'public.fee_rules' }),
+        listAuditLogs(session.access_token, { page: 1, limit: 8, table_name: 'public.cancellation_rules' }),
       ]);
-      setData({ rules: configuration.rules || [], sites: configuration.sites || [], vendorLocations: configuration.vendorLocations || [] });
-      setLogs(audit.logs || []);
+      setData({ rules: configuration.rules || [], sites: configuration.sites || [], vendorLocations: configuration.vendorLocations || [], cancellationLocations: cancellationConfig.locations || [] });
+      setLogs([...(feeAudit.logs || []), ...(cancellationAudit.logs || [])].sort((a, b) => new Date(b.created_at) - new Date(a.created_at)).slice(0, 6));
     } catch (error) {
       setLoadError(error.message || 'Could not load configuration.');
     } finally { setLoading(false); }
@@ -127,11 +180,11 @@ export default function AdminSettingsPage() {
   const currentRule = (rule) => setEditing(rule || null);
 
   return <main className="admin-config-page">
-    <header className="admin-config-heading"><div><span className="admin-config-heading__eyebrow">Admin workspace · Configuration</span><h1>Platform settings</h1><p>Manage settings that are connected to live platform behavior. Each change is validated and audit logged.</p></div><div className={`admin-config-heading__status${loadError ? ' has-error' : ''}`}><span className="admin-config-live-dot" />{loading ? 'Checking connection' : loadError ? 'Setup required' : 'Service fees connected'}</div></header>
-    <div className="admin-config-nav" aria-label="Configuration areas">{SECTIONS.map(({ id, label, icon: Icon, active }) => <button key={id} type="button" disabled={!active} className={`admin-config-nav__item${active ? ' is-active' : ' is-deferred'}`}><Icon size={17} />{label}{active ? <span className="admin-config-nav__badge">Live</span> : <span className="admin-config-nav__badge">Later</span>}</button>)}</div>
-    <section className="admin-config-note"><IconShieldCheck size={18} /><div><strong>Only connected settings are editable</strong><p>Service-fee rules below are used by cart, order and corporate calculations. If no active rule matches a checkout, the current 5% service-fee fallback is used. Other configuration areas remain unavailable until their runtime behavior is connected.</p></div></section>
+    <header className="admin-config-heading"><div><span className="admin-config-heading__eyebrow">Admin workspace · Configuration</span><h1>Platform settings</h1><p>Manage settings that are connected to live platform behavior. Each change is validated and audit logged.</p></div><div className={`admin-config-heading__status${loadError ? ' has-error' : ''}`}><span className="admin-config-live-dot" />{loading ? 'Checking connection' : loadError ? 'Setup required' : 'Fees & cancellations connected'}</div></header>
+    <div className="admin-config-nav" aria-label="Configuration areas">{SECTIONS.map(({ id, label, icon: Icon, active }) => <span key={id} className={`admin-config-nav__item${active ? ' is-active' : ' is-deferred'}`}><Icon size={17} />{label}{active ? <span className="admin-config-nav__badge">Live</span> : <span className="admin-config-nav__badge">Later</span>}</span>)}</div>
+    <section className="admin-config-note"><IconShieldCheck size={18} /><div><strong>Only connected settings are editable</strong><p>Service-fee rules are used by cart, order and corporate calculations. Cancellation rules apply to customer cancellation requests and admin cancellations; paid cancellations create a pending refund for manual processing. Other configuration areas remain unavailable until their runtime behavior is connected.</p></div></section>
     {saveNotice && <div className="admin-config-success" role="status"><IconCheck size={16} />{saveNotice}<button type="button" onClick={() => setSaveNotice('')} aria-label="Dismiss message"><IconX size={15} /></button></div>}
-    <section className="admin-config-metrics" aria-label="Service fee summary"><article><span>Service fee rules</span><strong>{loading ? '—' : data.rules.length}</strong><small>Across all scopes</small></article><article><span>Active rules</span><strong>{loading ? '—' : activeCount}</strong><small>Eligible by date and scope</small></article><article><span>Fee calculation</span><strong>ZAR</strong><small>Percentage or fixed amount</small></article></section>
+    <section className="admin-config-metrics" aria-label="Configuration summary"><article><span>Service fee rules</span><strong>{loading ? '—' : data.rules.length}</strong><small>Across all scopes</small></article><article><span>Active fee rules</span><strong>{loading ? '—' : activeCount}</strong><small>Eligible by date and scope</small></article><article><span>Cancellation locations</span><strong>{loading ? '—' : data.cancellationLocations.length}</strong><small>Configured individually</small></article></section>
     <div className="admin-config-content">
       <section className="admin-card admin-config-rules"><header className="admin-config-section-head"><div><span className="admin-card__eyebrow">Live configuration</span><h2>Service fee rules</h2><p>More specific scopes take precedence. Within the same scope, higher priority wins; newest start date breaks ties.</p></div><button className="admin-action admin-action--approve" type="button" onClick={() => currentRule()}><IconPlus size={15} /> New rule</button></header>
         <div className="admin-config-filters"><label className="admin-config-search"><IconAdjustments size={16} /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search by rule or campus…" aria-label="Search fee rules" /></label><SelectField label="Scope" value={scope} onChange={(event) => setScope(event.target.value)}><option value="all">All scopes</option><option value="platform">Platform</option><option value="site">Campus</option><option value="vendor_location">Vendor location</option></SelectField><SelectField label="Status" value={status} onChange={(event) => setStatus(event.target.value)}><option value="all">All statuses</option><option value="true">Active</option><option value="false">Inactive</option></SelectField><button type="button" className="admin-action admin-config-refresh" onClick={load} disabled={loading}><IconRefresh size={15} /> Refresh</button></div>
@@ -143,9 +196,16 @@ export default function AdminSettingsPage() {
           return <tr key={rule.id}><td><strong className="admin-config-rule-name">{rule.name}</strong><small className="admin-config-rule-sub">Updated {displayDate(rule.updated_at)}</small></td><td><span className="admin-config-scope">{rule.scope === 'platform' ? <IconBuilding size={14} /> : <IconAdjustments size={14} />}{targetLabel}</span></td><td><strong>{rule.calculation_type === 'percentage' ? `${Number(rule.amount)}%` : money(rule.amount)}</strong><small className="admin-config-rule-sub">{rule.calculation_type === 'percentage' ? 'of subtotal' : 'fixed service fee'}</small></td><td>{rule.priority}</td><td><span>{displayDate(rule.active_from)}</span><small className="admin-config-rule-sub">Until {displayDate(rule.active_until)}</small></td><td><span className={`admin-config-status ${rule.is_active && dateActive ? 'is-active' : 'is-inactive'}`}><i />{!rule.is_active ? 'Inactive' : dateActive ? 'Active' : 'Scheduled / ended'}</span></td><td><button type="button" className="admin-link-cta" onClick={() => currentRule(rule)}>Edit</button></td></tr>;
         })}</tbody></table></div>}
       </section>
-      <aside className="admin-card admin-config-audit"><header className="admin-config-audit__head"><span className="admin-config-audit__icon"><IconHistory size={17} /></span><div><span className="admin-card__eyebrow">Change history</span><h2>Recent fee updates</h2></div></header>{logs.length ? <ul>{logs.map((entry) => <li key={entry.id}><span className="admin-config-audit__dot" /><div><strong>{entry.actor_name || 'Administrator'} {entry.action === 'INSERT' ? 'created a rule' : 'updated a rule'}</strong><p>{entry.reason || 'Configuration change'}</p><time>{displayDate(entry.created_at)}</time></div></li>)}</ul> : <div className="admin-config-audit__empty">{loading ? 'Loading history…' : 'Fee rule changes will appear here after they are saved.'}</div>}<p className="admin-config-audit__foot"><IconCheck size={14} /> Each saved change records the administrator, reason and before/after values.</p></aside>
+      <section className="admin-card admin-config-rules admin-config-cancellations"><header className="admin-config-section-head"><div><span className="admin-card__eyebrow">Live configuration</span><h2>Cancellation rules</h2><p>Rules are scoped to vendor locations. A paid cancellation creates a pending refund record; refunds are not automatically sent.</p></div><span className="admin-config-section-tag"><IconBan size={14} /> Location policies</span></header>
+        {loading ? <div className="admin-config-state"><span className="admin-config-spinner" />Loading cancellation rules…</div> : loadError ? <div className="admin-config-state"><strong>Could not load cancellation rules</strong><span>Refresh the configuration to try again.</span></div> : data.cancellationLocations.length === 0 ? <div className="admin-config-state"><strong>No active vendor locations</strong><span>Cancellation policies can be configured when active locations are available.</span></div> : <div className="admin-config-table-wrap"><table className="admin-table admin-config-table admin-cancellation-table"><thead><tr><th>Vendor location</th><th>Cutoff</th><th>After payment</th><th>Default refund</th><th>Admin override</th><th>Status</th><th><span className="sr-only">Actions</span></th></tr></thead><tbody>{data.cancellationLocations.map((location) => {
+          const policy = location.rule || DEFAULT_CANCELLATION_RULE;
+          return <tr key={location.id}><td><strong className="admin-config-rule-name">{location.vendor_name}</strong><small className="admin-config-rule-sub">{location.location_name}</small></td><td>{policy.cutoff_minutes_before_collection} min</td><td>{policy.allow_cancel_after_payment ? 'Allowed' : 'Blocked'}</td><td>{Number(policy.default_refund_percentage)}%</td><td>{policy.admin_override_allowed ? 'Allowed' : 'Blocked'}</td><td><span className={`admin-config-status ${location.rule ? 'is-active' : 'is-inactive'}`}><i />{location.rule ? 'Configured' : 'System default'}</span></td><td><button type="button" className="admin-link-cta" onClick={() => setEditingCancellation(location)}>{location.rule ? 'Edit' : 'Configure'}</button></td></tr>;
+        })}</tbody></table></div>}
+      </section>
+      <aside className="admin-card admin-config-audit"><header className="admin-config-audit__head"><span className="admin-config-audit__icon"><IconHistory size={17} /></span><div><span className="admin-card__eyebrow">Change history</span><h2>Recent configuration updates</h2></div></header>{logs.length ? <ul>{logs.map((entry) => <li key={entry.id}><span className="admin-config-audit__dot" /><div><strong>{entry.actor_name || 'Administrator'} {entry.action === 'INSERT' ? 'created a rule' : 'updated a rule'}</strong><p>{entry.reason || 'Configuration change'}</p><time>{displayDate(entry.created_at)}</time></div></li>)}</ul> : <div className="admin-config-audit__empty">{loading ? 'Loading history…' : 'Fee and cancellation rule changes will appear here after they are saved.'}</div>}<p className="admin-config-audit__foot"><IconCheck size={14} /> Each saved change records the administrator, reason and before/after values.</p></aside>
     </div>
     <div className="admin-config-deferred"><div><span className="admin-card__eyebrow">Coming in a later phase</span><h2>More configuration areas</h2><p>These sections will be enabled after their settings are connected to real platform behavior.</p></div><div className="admin-config-deferred__items">{SECTIONS.filter((section) => !section.active).map(({ id, label, icon: Icon }) => <span key={id}><Icon size={15} />{label}<small>Not connected</small></span>)}</div></div>
     {editing !== undefined && <FeeRuleModal key={editing?.id || 'new'} rule={editing} sites={data.sites} locations={data.vendorLocations} onClose={() => setEditing(undefined)} onSaved={async () => { setEditing(undefined); setSaveNotice('Service-fee rule saved and audit logged.'); await load(); }} />}
+    {editingCancellation && <CancellationRuleModal key={editingCancellation.id} location={editingCancellation} onClose={() => setEditingCancellation(undefined)} onSaved={async () => { setEditingCancellation(undefined); setSaveNotice('Cancellation rule saved and audit logged.'); await load(); }} />}
   </main>;
 }

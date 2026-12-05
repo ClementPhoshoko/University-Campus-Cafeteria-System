@@ -79,6 +79,7 @@ export default function OrderDetailPage() {
   const userId = session?.user?.id;
   const hasSession = Boolean(token && userId);
   const [actionError, setActionError] = useState('');
+  const [actionNotice, setActionNotice] = useState('');
   const [paymentError, setPaymentError] = useState('');
   const [paymentBusy, setPaymentBusy] = useState(false);
   const [caseComposerOpen, setCaseComposerOpen] = useState(false);
@@ -106,6 +107,7 @@ export default function OrderDetailPage() {
     ? orderFeed.data
     : null;
   const order = orderResponse?.order || null;
+  const latestRefund = order?.refunds?.[0] || null;
   const isInitialLoading = hasSession && Boolean(orderId) && !orderResponse
     && ['idle', 'loading', 'refreshing'].includes(orderFeed.state);
   const refreshOrder = useCallback(() => orderFeed.invalidate(), [orderFeed.invalidate]);
@@ -143,8 +145,14 @@ export default function OrderDetailPage() {
   const handleCancel = async (id, reason) => {
     if (!token) return;
     setActionError('');
+    setActionNotice('');
     try {
-      await cancelMyOrder(id, { reason }, { token });
+      const result = await cancelMyOrder(id, { reason }, { token });
+      if (result?.refund?.status === 'pending') {
+        setActionNotice('Order cancelled.');
+      } else {
+        setActionNotice('Order cancelled.');
+      }
       invalidateCache(`employee:orders:v2:${userId}`);
       await refreshOrder();
     } catch (error) {
@@ -303,6 +311,8 @@ export default function OrderDetailPage() {
           </p>
         )}
         {actionError && <p className="orders-action-error" role="alert">{actionError}</p>}
+        {actionNotice && <p className="orders-action-success" role="status">{actionNotice}</p>}
+        {latestRefund && <p className={latestRefund.status === 'failed' || latestRefund.status === 'cancelled' ? 'orders-action-error' : 'orders-action-success'} role="status">{latestRefund.status === 'pending' || latestRefund.status === 'processing' ? `A refund of ${new Intl.NumberFormat('en-ZA', { style: 'currency', currency: order.currency || 'ZAR' }).format(Number(latestRefund.amount || 0))} is pending manual processing. Your payment remains recorded as paid until processing is complete.` : latestRefund.status === 'succeeded' ? `A refund of ${new Intl.NumberFormat('en-ZA', { style: 'currency', currency: order.currency || 'ZAR' }).format(Number(latestRefund.amount || 0))} has been processed.` : 'Refund processing did not complete. Please contact support.'}</p>}
 
         <div className="order-detail__grid">
           <div className="order-detail__main">

@@ -9,6 +9,7 @@ import { getSiteServiceStatus } from '../utils/vendorAvailability.js';
 import { getCafeteriaDescription } from '../utils/cafeteriaDescription.js';
 import { sendEmail } from '../services/email/sendEmail.js';
 import vendorDecisionEmail from '../services/email/templates/vendorDecision.js';
+import { cancelOrderWithPolicy } from '../services/cancellationPolicy.js';
 import {
   isUuid,
   slugify,
@@ -1466,22 +1467,15 @@ export async function getVendorOrder(req, res) {
   } catch (err) { return handleControllerError(res, err); }
 }
 
-const CANCELLABLE_STATUSES = ['payment_pending', 'submitted', 'payment_confirmed', 'received_by_vendor', 'accepted', 'preparing', 'ready_for_collection'];
 const REFUNDABLE_STATUSES = ['payment_confirmed', 'preparing', 'completed', 'rejected'];
 
 export async function cancelVendorOrder(req, res) {
   try {
     const orderId = requireUuidParam(req, res, 'orderId');
     if (!orderId) return;
-    const { data: order, error: fetchErr } = await db().from('orders').select('*').eq('id', orderId).single();
-    if (fetchErr) throw fetchErr;
-    if (!order) throw new ApiError(404, 'ORDER_NOT_FOUND', 'Order not found');
-    if (!CANCELLABLE_STATUSES.includes(order.status)) throw new ApiError(400, 'INVALID_TRANSITION', `Cannot cancel order in status '${order.status}'`);
     const reason = typeof req.body?.reason === 'string' ? req.body.reason.trim() : '';
-    const { data: updated, error: updateErr } = await db().from('orders').update({ status: 'cancelled', cancellation_reason: reason || null, cancelled_at: new Date().toISOString(), updated_at: new Date().toISOString() }).eq('id', orderId).select().single();
-    if (updateErr) throw updateErr;
-    await writeAudit(req, { action: 'UPDATE', tableName: 'public.orders', recordKey: orderId, oldData: { status: order.status }, newData: { status: 'cancelled' }, reason: reason || 'Order cancelled', category: 'lifecycle' });
-    return respond(req, res, { success: true, order: mapOrder(updated) });
+    const result = await cancelOrderWithPolicy(req, { orderId, isAdmin: true, reason: reason || 'Administrator cancellation' });
+    return respond(req, res, { success: true, order: mapOrder(result?.order), refund: result?.refund || null });
   } catch (err) { return handleControllerError(res, err); }
 }
 

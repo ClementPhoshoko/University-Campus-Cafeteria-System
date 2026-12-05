@@ -124,6 +124,93 @@ paths:
         '403': { description: Administrator role required }
         '404': { description: Fee rule not found }
         '409': { description: Fee rule changed since it was read }
+  '/admin/configuration/cancellations':
+    get:
+      tags: [Administration]
+      summary: List cancellation policies for active vendor locations
+      description: "Admin-only. Locations without a stored row use the built-in defaults: 15-minute cutoff, paid cancellation allowed, 100 percent pending refund, and no admin override."
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Cancellation policies and active vendor location labels }
+        '403': { description: Administrator role required }
+    post:
+      tags: [Administration]
+      summary: Create a cancellation policy for a vendor location
+      description: Admin-only. Writes the rule and attributed audit event in one transaction.
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [vendor_location_id, cutoff_minutes_before_collection, allow_cancel_after_payment, default_refund_percentage, admin_override_allowed, reason]
+              properties:
+                vendor_location_id: { type: string, format: uuid }
+                cutoff_minutes_before_collection: { type: integer, minimum: 0, maximum: 1440 }
+                allow_cancel_after_payment: { type: boolean }
+                default_refund_percentage: { type: number, minimum: 0, maximum: 100 }
+                admin_override_allowed: { type: boolean }
+                reason: { type: string, minLength: 8, maxLength: 500 }
+      responses:
+        '200': { description: Policy created and audited }
+        '400': { description: Validation error }
+        '403': { description: Administrator role required }
+        '409': { description: Policy already exists for the location }
+  '/admin/configuration/cancellations/{vendorLocationId}':
+    patch:
+      tags: [Administration]
+      summary: Update a vendor location cancellation policy
+      description: Admin-only optimistic-concurrency update. Paid cancellations create a pending refund record for manual processing and do not mark payment as refunded.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: path
+          name: vendorLocationId
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [cutoff_minutes_before_collection, allow_cancel_after_payment, default_refund_percentage, admin_override_allowed, reason, expected_updated_at]
+              properties:
+                cutoff_minutes_before_collection: { type: integer, minimum: 0, maximum: 1440 }
+                allow_cancel_after_payment: { type: boolean }
+                default_refund_percentage: { type: number, minimum: 0, maximum: 100 }
+                admin_override_allowed: { type: boolean }
+                reason: { type: string, minLength: 8, maxLength: 500 }
+                expected_updated_at: { type: string, format: date-time }
+      responses:
+        '200': { description: Policy updated and audited }
+        '400': { description: Validation error }
+        '403': { description: Administrator role required }
+        '404': { description: Vendor location not found }
+        '409': { description: Policy changed since it was read }
+  '/orders/{orderId}/cancel':
+    post:
+      tags: [Orders]
+      summary: Cancel an eligible order under its location policy
+      description: Customer cancellation is limited by the collection cutoff and paid-cancellation policy. A paid cancellation creates a pending refund record according to the configured percentage. The payment remains marked paid until manual refund processing is completed.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: path
+          name: orderId
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                reason: { type: string, maxLength: 500 }
+      responses:
+        '200': { description: Order cancelled; a pending refund may be included }
+        '403': { description: Order does not belong to the caller }
+        '409': { description: Order status or cancellation policy prevents cancellation }
   '/admin/platform-invitations':
     get:
       tags: [Administration]

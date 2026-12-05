@@ -113,7 +113,7 @@ export const NOTIFICATION_EVENTS = Object.freeze({
     preferenceKey: 'transactional',
     level: 'alert',
     titleTemplate: 'Order cancelled',
-    bodyTemplate: "Your order {orderReference} was cancelled. If a refund applies, we'll let you know.",
+    bodyTemplate: 'Your order {orderReference} was cancelled. For paid orders, check the order details for refund status.',
     channels: ['in_app', 'email'],
     actionPath: orderPath,
   },

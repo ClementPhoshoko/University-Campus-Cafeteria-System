@@ -12,6 +12,7 @@ import { resolveUnitPrice } from '../utils/pricing.js';
 import { generateOrderReference } from '../utils/orderReference.js';
 import { isMockPaymentEnabled } from '../services/paymentMode.js';
 import { dispatchNotification } from '../services/notificationService.js';
+import { cancelOrderWithPolicy } from '../services/cancellationPolicy.js';
 import { validateCartOptions } from './cartController.js';
 
 const db = () => supabaseAdmin;
@@ -67,7 +68,6 @@ function hashCollectionCode(code) {
   return crypto.createHash('sha256').update(code).digest('hex');
 }
 
-const CANCELABLE_STATUSES = ['payment_pending', 'submitted', 'payment_confirmed', 'received_by_vendor', 'accepted'];
 const RATEABLE_STATUSES = ['completed', 'collected'];
 
 // ---------------------------------------------------------------------------
@@ -460,7 +460,7 @@ export async function getMyOrder(req, res) {
     if (oError) throw oError;
     if (!order) throw new ApiError(404, 'ORDER_NOT_FOUND', 'Order not found');
 
-    const [itemsResult, historyResult, collectionPointResult, collectionSlotResult] = await Promise.all([
+    const [itemsResult, historyResult, collectionPointResult, collectionSlotResult, refundsResult] = await Promise.all([
       db().from('order_items').select('*, menu_items(image_url)').eq('order_id', orderId),
       db().from('order_status_history').select('*').eq('order_id', orderId).order('changed_at', { ascending: true }),
       order.collection_point_id
@@ -469,11 +469,13 @@ export async function getMyOrder(req, res) {
       order.collection_slot_id
         ? db().from('collection_slots').select('id, starts_at, ends_at').eq('id', order.collection_slot_id).maybeSingle()
         : Promise.resolve({ data: null, error: null }),
+      db().from('refunds').select('id, status, amount, reason, created_at, processed_at').eq('order_id', orderId).order('created_at', { ascending: false }),
     ]);
     if (itemsResult.error) throw itemsResult.error;
     if (historyResult.error) throw historyResult.error;
     if (collectionPointResult.error) throw collectionPointResult.error;
     if (collectionSlotResult.error) throw collectionSlotResult.error;
+    if (refundsResult.error) throw refundsResult.error;
 
     const { vendors, ...orderRest } = order;
     const vendor = vendors
@@ -492,6 +494,7 @@ export async function getMyOrder(req, res) {
         vendor,
         collectionPoint: collectionPointResult.data,
         collectionSlot: collectionSlotResult.data,
+        refunds: refundsResult.data || [],
         items: await Promise.all((itemsResult.data || []).map(async (i) => {
           const { menu_items, ...itemRest } = i;
           const image = menu_items?.image_url || null;
@@ -511,69 +514,28 @@ export async function getMyOrder(req, res) {
 
 export async function cancelMyOrder(req, res) {
   try {
-    const userId = req.user.id;
     const orderId = requireUuidParam(req, res, 'orderId');
     if (!orderId) return;
-
-    const { reason } = req.body || {};
-
-    const { data: order, error: oError } = await db()
-      .from('orders')
-      .select('id, order_reference, status, user_id, payment_status')
-      .eq('id', orderId)
-      .maybeSingle();
-    if (oError) throw oError;
-    if (!order) throw new ApiError(404, 'ORDER_NOT_FOUND', 'Order not found');
-    if (order.user_id !== userId) throw new ApiError(403, 'FORBIDDEN', 'Not your order');
-    if (!CANCELABLE_STATUSES.includes(order.status)) {
-      throw new ApiError(400, 'INVALID_STATUS', `Cannot cancel order in status: ${order.status}`);
-    }
-
-    const updates = {
-      status: 'cancelled',
-      cancellation_reason: reason || null,
-      cancelled_at: new Date().toISOString(),
-    };
-
-    if (order.payment_status === 'succeeded') {
-      updates.payment_status = 'refunded';
-    }
-
-    const { data: updated, error: uError } = await db()
-      .from('orders')
-      .update(updates)
-      .eq('id', orderId)
-      .select()
-      .single();
-    if (uError) throw uError;
-
-    await writeAudit(req, {
-      action: 'UPDATE',
-      tableName: 'public.orders',
-      recordKey: orderId,
-      oldData: { status: order.status },
-      newData: { status: 'cancelled', cancellation_reason: reason },
-      reason: 'Order cancelled by customer',
-      category: 'lifecycle',
-    });
-
-    const eventKey = order.payment_status === 'succeeded' ? 'order.refunded' : 'order.cancelled';
+    const reason = typeof req.body?.reason === 'string' ? req.body.reason.trim().slice(0, 500) : '';
+    const result = await cancelOrderWithPolicy(req, { orderId, reason: reason || 'Customer cancellation request' });
+    const updated = result?.order;
+    const refund = result?.refund || null;
     try {
       await dispatchNotification({
-        userId: order.user_id,
-        eventKey,
+        userId: req.user.id,
+        eventKey: 'order.cancelled',
         orderId,
         dedupeKey: 'customer-cancel',
         context: {
-          orderReference: updated?.order_reference || order.order_reference || null,
+          orderReference: updated?.order_reference || null,
           paymentStatus: updated?.payment_status || null,
         },
       });
     } catch (notificationError) {
-      console.error(`[Notification] Failed to dispatch ${eventKey}:`, notificationError);
+      console.error('[Notification] Failed to dispatch order.cancelled:', notificationError);
     }
 
-    return respond(req, res, { success: true, order: updated });
+    return respond(req, res, { success: true, order: updated, refund });
   } catch (err) {
     return handleControllerError(res, err);
   }

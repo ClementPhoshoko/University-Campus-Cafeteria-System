@@ -485,6 +485,12 @@
   font-size: 0.84rem;
 }
 
+.orders-action-success {
+  margin: 0 0 var(--space-4);
+  color: var(--success-700, #207754);
+  font-size: 0.84rem;
+}
+
 /* ── Status badge ── */
 
 .order-status-badge {
