@@ -42,6 +42,15 @@ const ICON_MAP = {
 
 function NavItem({ item }) {
   const Icon = ICON_MAP[item.icon];
+  if (item.muted) {
+    return (
+      <span className="admin-sidebar__link admin-sidebar__link--muted" aria-label={`${item.label}, ${item.statusLabel || 'coming later'}`}>
+        {Icon && <Icon size={18} stroke={1.8} />}
+        <span className="admin-sidebar__link-label">{item.label}</span>
+        <span className="admin-sidebar__link-status">{item.statusLabel || 'Later'}</span>
+      </span>
+    );
+  }
   return (
     <NavLink
       to={item.to}

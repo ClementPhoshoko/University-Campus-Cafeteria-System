@@ -1574,7 +1574,7 @@ export const ADMIN_NAV_ITEMS = [
   { id: 'corporate-approvals', label: 'Catering approvals', to: '/admin/corporate-approvals', icon: 'IconBuilding' },
   { id: 'reports', label: 'Reports', to: '/admin/reports', icon: 'IconFileAnalytics' },
   { id: 'complaints', label: 'Complaints', to: '/admin/complaints', icon: 'IconAlertTriangle' },
-  { id: 'announcements', label: 'Announcements', to: '/admin/announcements', icon: 'IconSpeakerphone' },
+  { id: 'announcements', label: 'Announcements', to: '/admin/announcements', icon: 'IconSpeakerphone', muted: true, statusLabel: 'Later version' },
   { id: 'audit', label: 'Audit Logs', to: '/admin/audit', icon: 'IconShieldCheck' },
   { id: 'settings', label: 'Settings', to: '/admin/settings', icon: 'IconSettings' },
   { id: 'catalogue-metadata', label: 'Menu Labels', to: '/admin/catalogue-metadata', icon: 'IconTools' },
