@@ -772,6 +772,7 @@ create table if not exists public.fee_rules (
   active_until timestamptz,
   priority integer not null default 0,
   is_active boolean not null default true,
+  updated_at timestamptz not null default now(),
   check ((scope = 'platform' and site_id is null and vendor_location_id is null)
       or (scope = 'site' and site_id is not null and vendor_location_id is null)
       or (scope = 'vendor_location' and vendor_location_id is not null)),
@@ -908,6 +909,8 @@ create table if not exists public.audit_logs (
   new_data jsonb,
   ip_address inet,
   user_agent text,
+  reason text,
+  category text,
   created_at timestamptz not null default now()
 );
 

@@ -393,6 +393,18 @@ export function listCatalogueMetadata(token, options) {
   return adminRequest('/admin/catalogue-metadata', { token, ...options });
 }
 
+export function listAdminServiceFeeRules(token, options) {
+  return adminRequest('/admin/configuration/service-fees', { token, ...options });
+}
+
+export function createAdminServiceFeeRule(token, payload, options) {
+  return adminRequest('/admin/configuration/service-fees', { method: 'POST', token, body: payload, ...options });
+}
+
+export function updateAdminServiceFeeRule(token, ruleId, payload, options) {
+  return adminRequest(`/admin/configuration/service-fees/${ruleId}`, { method: 'PATCH', token, body: payload, ...options });
+}
+
 export function createCatalogueMetadata(token, payload, options) {
   return adminRequest('/admin/catalogue-metadata', { method: 'POST', token, body: payload, ...options });
 }

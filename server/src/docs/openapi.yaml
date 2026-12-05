@@ -50,6 +50,80 @@ tags:
     description: Reporting and analytics
 
 paths:
+  '/admin/configuration/service-fees':
+    get:
+      tags: [Administration]
+      summary: List live service-fee configuration and active scope options
+      description: Admin-only. Returns service-fee rules with active campuses and vendor locations. Other fee types are excluded until connected to runtime behavior.
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Service-fee rules and scope options }
+        '403': { description: Administrator role required }
+    post:
+      tags: [Administration]
+      summary: Create a service-fee rule
+      description: Admin-only. Validates ZAR percentage/fixed fees, effective dates, scope and priority; writes the rule and its audit event atomically.
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, scope, calculation_type, amount, active_from, priority, is_active, reason]
+              properties:
+                name: { type: string, minLength: 3, maxLength: 100 }
+                scope: { type: string, enum: [platform, site, vendor_location] }
+                site_id: { type: string, format: uuid }
+                vendor_location_id: { type: string, format: uuid }
+                calculation_type: { type: string, enum: [fixed, percentage] }
+                amount: { type: number, minimum: 0 }
+                active_from: { type: string, format: date-time }
+                active_until: { type: string, format: date-time, nullable: true }
+                priority: { type: integer, minimum: -1000, maximum: 1000 }
+                is_active: { type: boolean }
+                reason: { type: string, minLength: 8, maxLength: 500 }
+      responses:
+        '200': { description: Rule created and audited }
+        '400': { description: Validation error }
+        '403': { description: Administrator role required }
+  '/admin/configuration/service-fees/{ruleId}':
+    patch:
+      tags: [Administration]
+      summary: Update a service-fee rule
+      description: Admin-only optimistic-concurrency update. Include expected_updated_at from the last read; stale updates return 409. The change and audit event are atomic.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: path
+          name: ruleId
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, scope, calculation_type, amount, active_from, priority, is_active, reason, expected_updated_at]
+              properties:
+                name: { type: string }
+                scope: { type: string, enum: [platform, site, vendor_location] }
+                site_id: { type: string, format: uuid }
+                vendor_location_id: { type: string, format: uuid }
+                calculation_type: { type: string, enum: [fixed, percentage] }
+                amount: { type: number, minimum: 0 }
+                active_from: { type: string, format: date-time }
+                active_until: { type: string, format: date-time, nullable: true }
+                priority: { type: integer, minimum: -1000, maximum: 1000 }
+                is_active: { type: boolean }
+                reason: { type: string, minLength: 8, maxLength: 500 }
+                expected_updated_at: { type: string, format: date-time }
+      responses:
+        '200': { description: Rule updated and audited }
+        '400': { description: Validation error }
+        '403': { description: Administrator role required }
+        '404': { description: Fee rule not found }
+        '409': { description: Fee rule changed since it was read }
   '/admin/platform-invitations':
     get:
       tags: [Administration]

@@ -1377,22 +1377,23 @@ GET    /admin/audit-logs/export
 
 The CSV export applies the current search and filter criteria across all pages, includes up to the 5,000 most recent matching events, omits before/after values, and records the export in the audit log.
 
-Planned (dashboard/reports/configuration):
+Planned (dashboard/reports and remaining configuration areas):
 
 ```text
 GET    /admin/dashboard
 GET    /admin/reports
-PATCH  /admin/configuration
 ```
+
+Admin service-fee rules are live at `GET /admin/configuration/service-fees`, `POST /admin/configuration/service-fees`, and `PATCH /admin/configuration/service-fees/{ruleId}`. Apply migration `046_admin_service_fee_configuration.sql` before using these endpoints. Writes are administrator-only, require a reason, use optimistic concurrency, and record before/after audit data atomically. Only `service_fee` rules are editable; tax, cancellation, feature, notification, maintenance, and general settings remain unavailable until connected to runtime behavior.
 
 The corporate report is live at `GET /corporate/report`. Admin/finance can download its audited CSV from `GET /corporate/report/export`; Admin → Reports keeps mock-data tabs non-exportable.
 
 ### Next steps: admin and platform workspaces
 
-1. **Finish role-boundary verification.** Recheck direct URLs and API authorization with an Auditor-only account. Confirm implemented admin/finance surfaces redirect or deny access in the UI and return `403` from protected APIs. Settings and Announcements remain demo-driven, so verify their frontend guards now and defer API checks until those APIs are implemented.
+1. **Finish role-boundary verification.** Recheck direct URLs and API authorization with an Auditor-only account. Confirm implemented admin/finance surfaces redirect or deny access in the UI and return `403` from protected APIs. Announcements remains deferred; verify its frontend guard and defer API checks until its API is implemented.
 2. **Complete Auditor workspace QA.** Review loading, empty and error states, responsive layouts, and keyboard accessibility across the audit feed and operational reports.
 3. **Connect Announcements.** Define lifecycle, targeting, supported delivery channels, publishing permissions, retries, and audit behavior; then implement the APIs and replace demo data.
-4. **Connect platform configuration.** Identify active settings and their consumers, then add validated, audited persistence and connect the settings UI.
+4. **Connect remaining platform configuration.** Service-fee rules are implemented behind migration `046_admin_service_fee_configuration.sql`; verify the migration and runtime workflow. Define and connect tax, cancellation, feature, notification, maintenance, and general settings before enabling their controls.
 5. **Replace demo dashboard and standard reports.** Define metric/timezone semantics, implement authorized live aggregation, and replace mock dashboard, sales, vendor, demand/wastage, and peak-period data.
 
 ---
