@@ -316,6 +316,10 @@ export default function AdminOrderDetail() {
                 <span>Service fee</span>
                 <span>{formatCurrency(serviceFee)}</span>
               </div>
+              <div className="admin-order-total-row">
+                <span>Tax ({Number(order.tax_rate || 0).toFixed(3)}%)</span>
+                <span>{formatCurrency(tax)}</span>
+              </div>
               <div className="admin-order-total-row admin-order-total-row--grand">
                 <span>Total</span>
                 <span>{formatCurrency(order.total)}</span>

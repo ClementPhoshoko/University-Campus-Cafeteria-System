@@ -225,6 +225,8 @@ export default function CartPage() {
         reference: res?.order?.order_reference || 'New order',
         subtotal: res?.order?.subtotal,
         serviceFee: res?.order?.service_fee,
+        tax: res?.order?.tax,
+        taxRate: res?.order?.tax_rate,
         total: res?.order?.total,
         currency: res?.order?.currency || 'ZAR',
       });

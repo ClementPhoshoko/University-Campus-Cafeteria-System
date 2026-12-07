@@ -5,6 +5,7 @@ import { buildPagination, parsePagination } from '../utils/pagination.js';
 import { isUuid } from '../validators/vendorValidators.js';
 import { generateOrderReference } from '../utils/orderReference.js';
 import { calculateServiceFee } from '../utils/feeCalculator.js';
+import { calculateTax } from '../utils/taxCalculator.js';
 import { recordAuditExport } from '../utils/auditExport.js';
 import { dispatchNotification } from '../services/notificationService.js';
 import {
@@ -281,10 +282,12 @@ export async function createCorporateRequest(req, res) {
       siteId: location.site_id,
       vendorLocationId: location.id,
     });
-    const total = money(subtotal + serviceFee);
+    const { tax, rate: taxRate } = await calculateTax(subtotal, { siteId: location.site_id });
+    const total = money(subtotal + serviceFee + tax);
     const idempotencyKey = globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random()}`;
 
-    const { data, error } = await db().rpc('create_corporate_catering_request', {
+    const { data, error } = await db().rpc('create_corporate_request_with_configured_tax', {
+      p_request: {
       p_user_id: req.user.id,
       p_vendor_id: value.vendorId,
       p_vendor_location_id: value.vendorLocationId,
@@ -292,7 +295,7 @@ export async function createCorporateRequest(req, res) {
       p_idempotency_key: idempotencyKey,
       p_subtotal: subtotal,
       p_service_fee: serviceFee,
-      p_total: total,
+      p_total: money(subtotal + serviceFee),
       p_currency: 'ZAR',
       p_items: items,
       p_event_name: value.eventName,
@@ -313,7 +316,11 @@ export async function createCorporateRequest(req, res) {
       p_floor_id: value.floorId,
       p_on_behalf_of_user_id: value.onBehalfOfUserId,
       p_actor_id: req.user.id,
+      },
+      p_tax: tax,
+      p_tax_rate: taxRate,
     });
+    if (error?.message?.includes('TAX_RATE_CHANGED')) throw new ApiError(409, 'TAX_RATE_CHANGED', 'The tax rate changed while the request was being submitted. Review the updated total and try again.');
     if (error) throw error;
     if (!data?.success) throw new ApiError(409, 'CORPORATE_REQUEST_FAILED', 'The request could not be created.');
 
@@ -325,6 +332,7 @@ export async function createCorporateRequest(req, res) {
       orderStatus: data.order?.status,
       subtotal: money(data.order?.subtotal),
       serviceFee: money(data.order?.service_fee),
+      tax: money(data.order?.tax),
       total: money(data.order?.total),
       items: data.items || [],
     }, { status: 201 });
@@ -362,10 +370,10 @@ async function buildCorporateDetail(orderId) {
   if (!corporate) throw new ApiError(404, 'CORPORATE_ORDER_NOT_FOUND', 'Corporate request not found.');
 
   const [{ data: order }, { data: items }, { data: steps }, { data: quotes }, { data: delivery }] = await Promise.all([
-    db().from('orders').select('id, order_reference, status, total, subtotal, service_fee, currency, created_at, vendor_id').eq('id', orderId).maybeSingle(),
+    db().from('orders').select('id, order_reference, status, total, subtotal, service_fee, tax, tax_rate, currency, created_at, vendor_id').eq('id', orderId).maybeSingle(),
     db().from('order_items').select('id, item_name_snapshot, quantity, unit_price_snapshot, line_total').eq('order_id', orderId).order('created_at'),
     db().from('corporate_approval_steps').select('id, sequence_no, status, approver_user_id, comments, decided_at').eq('order_id', orderId).order('sequence_no'),
-    db().from('corporate_quotes').select('id, order_id, vendor_id, subtotal, service_fee, tax, total, currency, status, valid_until, notes').eq('order_id', orderId).order('created_at', { ascending: false }),
+    db().from('corporate_quotes').select('id, order_id, vendor_id, subtotal, service_fee, tax, tax_rate, total, currency, status, valid_until, notes').eq('order_id', orderId).order('created_at', { ascending: false }),
     db().from('corporate_deliveries').select('id, status, delivery_person_name, delivery_person_contact, delivery_notes, dispatched_at, delivered_at, recipient_confirmed_at, recipient_user_id, missing_or_incorrect_items').eq('order_id', orderId).maybeSingle(),
   ]);
 
@@ -386,6 +394,7 @@ async function buildCorporateDetail(orderId) {
     subtotal: money(quote.subtotal),
     serviceFee: money(quote.service_fee),
     tax: money(quote.tax),
+    taxRate: Number(quote.tax_rate || 0),
     total: money(quote.total),
     currency: quote.currency,
     validUntil: quote.valid_until,
@@ -428,6 +437,8 @@ async function buildCorporateDetail(orderId) {
       status: order.status,
       subtotal: money(order.subtotal),
       serviceFee: money(order.service_fee),
+      tax: money(order.tax),
+      taxRate: Number(order.tax_rate || 0),
       total: money(order.total),
       currency: order.currency,
     } : null,

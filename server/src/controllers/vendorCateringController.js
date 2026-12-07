@@ -5,6 +5,7 @@ import { buildPagination, parsePagination } from '../utils/pagination.js';
 import { isUuid } from '../validators/vendorValidators.js';
 import { requireVendorManager } from './vendorOperationsController.js';
 import { notifyCorporateRequester } from '../services/corporateNotifications.js';
+import { calculateTax } from '../utils/taxCalculator.js';
 
 const db = () => supabaseAdmin;
 const DETAIL_SELECT = 'order_id, requester_user_id, cost_centre, department, business_unit, event_name, '
@@ -116,7 +117,7 @@ function futureDateField(value, field) {
 async function findVendorOrder(orderId) {
   requireUuid(orderId, 'order id');
   const { data: order, error } = await db().from('orders')
-    .select('id, vendor_id, order_type, status, order_reference, total, currency')
+    .select('id, vendor_id, site_id, order_type, status, order_reference, total, currency')
     .eq('id', orderId)
     .maybeSingle();
   if (error) throw error;
@@ -161,6 +162,7 @@ function shapeVendorOrder(corporate, order) {
     attendees: corporate.attendee_count,
     costCentre: corporate.cost_centre || '',
     approvalStatus: corporate.approval_status,
+    taxRate: Number(order?.tax_rate || 0),
     orderStatus: order?.status || null,
     total: money(order?.total),
     quotedTotal: corporate.quoted_total == null ? null : money(corporate.quoted_total),
@@ -174,18 +176,20 @@ function shapeVendorOrder(corporate, order) {
 async function buildVendorDetail(orderId) {
   const [{ data: corporate, error }, { data: order }, { data: items }, { data: quotes }, { data: delivery }] = await Promise.all([
     db().from('corporate_orders').select(DETAIL_SELECT).eq('order_id', orderId).maybeSingle(),
-    db().from('orders').select('id, order_reference, status, subtotal, service_fee, total, currency').eq('id', orderId).maybeSingle(),
+    db().from('orders').select('id, order_reference, status, subtotal, service_fee, tax, tax_rate, total, currency').eq('id', orderId).maybeSingle(),
     db().from('order_items').select('id, item_name_snapshot, quantity, unit_price_snapshot, line_total').eq('order_id', orderId).order('created_at'),
-    db().from('corporate_quotes').select('id, subtotal, service_fee, tax, total, currency, status, valid_until, notes').eq('order_id', orderId).order('created_at', { ascending: false }),
+    db().from('corporate_quotes').select('id, subtotal, service_fee, tax, tax_rate, total, currency, status, valid_until, notes').eq('order_id', orderId).order('created_at', { ascending: false }),
     db().from('corporate_deliveries').select('*').eq('order_id', orderId).maybeSingle(),
   ]);
   if (error) throw error;
   if (!corporate) throw new ApiError(404, 'CORPORATE_ORDER_NOT_FOUND', 'Corporate request not found.');
+  const { rate: currentTaxRate } = await calculateTax(0, { siteId: corporate.site_id });
 
   return {
     success: true,
     request: {
       ...shapeVendorOrder(corporate, order),
+      taxRate: currentTaxRate,
       requesterId: corporate.requester_user_id,
       department: corporate.department,
       businessUnit: corporate.business_unit,
@@ -198,6 +202,8 @@ async function buildVendorDetail(orderId) {
       status: order.status,
       subtotal: money(order.subtotal),
       serviceFee: money(order.service_fee),
+      tax: money(order.tax),
+      taxRate: Number(order.tax_rate || 0),
       total: money(order.total),
       currency: order.currency,
     } : null,
@@ -213,6 +219,7 @@ async function buildVendorDetail(orderId) {
       subtotal: money(quote.subtotal),
       serviceFee: money(quote.service_fee),
       tax: money(quote.tax),
+      taxRate: Number(quote.tax_rate || 0),
       total: money(quote.total),
       currency: quote.currency,
       status: quote.status,
@@ -271,6 +278,8 @@ export async function createVendorQuote(req, res) {
   try {
     const order = await vendorOrder(req, req.params.orderId);
     const quote = validateVendorQuoteInput(req.body || {});
+    const configuredTax = await calculateTax(quote.subtotal, { siteId: order.site_id });
+    quote.tax = configuredTax.tax;
 
     const { data, error } = await db().rpc('create_corporate_quote', {
       p_order_id: order.id,

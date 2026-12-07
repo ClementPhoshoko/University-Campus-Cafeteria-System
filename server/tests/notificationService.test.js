@@ -94,6 +94,32 @@ test('transactional notifications always dispatch even when every preference is 
   assert.equal(sendCalls[0].metadata.actionPath, `/orders/${ORDER_ID}`);
 });
 
+test('persisted notification template overrides render through the existing event channels', async () => {
+  const db = createDbStub((local) => {
+    if (local[0]?.table === 'notification_templates') {
+      return { data: { title_template: 'Your meal is ready', body_template: 'Order {orderReference} from {vendorName} is ready.', is_active: true }, error: null };
+    }
+    return insertResponder(local);
+  });
+  const sentEmails = [];
+  const result = await dispatchNotification({
+    userId: USER_ID,
+    eventKey: 'order.ready_for_collection',
+    orderId: ORDER_ID,
+    context: { orderReference: 'MM-42', vendorName: 'Campus Cafe' },
+    db,
+  }, {
+    getProfile: async () => ({ email: 'employee@example.com', notification_preferences: {} }),
+    sendEmail: async (message) => { sentEmails.push(message); return {}; },
+  });
+
+  assert.equal(result.inApp.title, 'Your meal is ready');
+  assert.equal(result.inApp.body, 'Order MM-42 from Campus Cafe is ready.');
+  assert.equal(result.email.title, 'Your meal is ready');
+  assert.equal(sentEmails[0].subject, 'Your meal is ready');
+  assert.equal(sentEmails[0].body, 'Order MM-42 from Campus Cafe is ready.');
+});
+
 test('disabled promotions and collection reminders skip dispatch entirely', async () => {
   for (const [eventKey, preferences] of [
     ['promotion.new_vendor', { promotions: false }],

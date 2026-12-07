@@ -405,6 +405,26 @@ export function updateAdminServiceFeeRule(token, ruleId, payload, options) {
   return adminRequest(`/admin/configuration/service-fees/${ruleId}`, { method: 'PATCH', token, body: payload, ...options });
 }
 
+export function listAdminTaxRates(token, options) {
+  return adminRequest('/admin/configuration/tax-rates', { token, ...options });
+}
+
+export function createAdminTaxRate(token, payload, options) {
+  return adminRequest('/admin/configuration/tax-rates', { method: 'POST', token, body: payload, ...options });
+}
+
+export function updateAdminTaxRate(token, rateId, payload, options) {
+  return adminRequest(`/admin/configuration/tax-rates/${rateId}`, { method: 'PATCH', token, body: payload, ...options });
+}
+
+export function listAdminNotificationTemplates(token, options) {
+  return adminRequest('/admin/configuration/notifications', { token, ...options });
+}
+
+export function updateAdminNotificationTemplate(token, eventKey, payload, options) {
+  return adminRequest(`/admin/configuration/notifications/${encodeURIComponent(eventKey)}`, { method: 'PUT', token, body: payload, ...options });
+}
+
 export function listAdminCancellationRules(token, options) {
   return adminRequest('/admin/configuration/cancellations', { token, ...options });
 }

@@ -29,7 +29,7 @@ function localDateKey(timestamp, timeZone) {
   return `${values.year}-${values.month}-${values.day}`;
 }
 
-export default function CartSummary({ subtotal, serviceFee, total, selectedSlot, now = Date.now(), timeZone, token, vendorLocationId, onSelectSlot, slots, itemCount, onPlaceOrder, disabled = false, updating = false }) {
+export default function CartSummary({ subtotal, serviceFee, tax = 0, taxRate = 0, total, selectedSlot, now = Date.now(), timeZone, token, vendorLocationId, onSelectSlot, slots, itemCount, onPlaceOrder, disabled = false, updating = false }) {
   const [currentSlots, setCurrentSlots] = useState(slots);
   const [slotRefreshError, setSlotRefreshError] = useState('');
 
@@ -88,6 +88,12 @@ export default function CartSummary({ subtotal, serviceFee, total, selectedSlot,
           {updating
             ? <Skeleton className="cart-summary__value-skeleton home_card-skeleton-shimmer" style={{ width: 68, height: 14 }} aria-label="Updating service fee" />
             : <span className="cart-summary__value">R{serviceFee.toFixed(2)}</span>}
+        </div>
+        <div className="cart-summary__line">
+          <span className="cart-summary__label">Tax ({Number(taxRate).toFixed(3)}%)</span>
+          {updating
+            ? <Skeleton className="cart-summary__value-skeleton home_card-skeleton-shimmer" style={{ width: 68, height: 14 }} aria-label="Updating tax" />
+            : <span className="cart-summary__value">R{Number(tax).toFixed(2)}</span>}
         </div>
       </div>
 

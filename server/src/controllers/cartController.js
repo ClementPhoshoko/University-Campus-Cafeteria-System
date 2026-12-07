@@ -5,6 +5,7 @@ import { respond } from '../utils/http.js';
 import { isUuid } from '../validators/vendorValidators.js';
 import { writeAudit } from '../utils/audit.js';
 import { calculateServiceFee } from '../utils/feeCalculator.js';
+import { calculateTax } from '../utils/taxCalculator.js';
 import { resolveUnitPrice } from '../utils/pricing.js';
 import { expireCartIfExpired } from '../services/cartExpiry.js';
 import { requireActiveVendorLocation } from '../utils/vendorLocation.js';
@@ -162,7 +163,8 @@ async function buildCartTotals(cart, items) {
     siteId: cart.vendor_locations?.site_id,
     vendorLocationId: cart.vendor_location_id,
   });
-  return { subtotal, serviceFee, total: subtotal + serviceFee, itemCount };
+  const { tax, rate: taxRate } = await calculateTax(subtotal, { siteId: cart.vendor_locations?.site_id });
+  return { subtotal, serviceFee, tax, taxRate, total: subtotal + serviceFee + tax, itemCount };
 }
 
 async function getOwnedActiveCartItem(itemId, userId) {
@@ -304,7 +306,7 @@ export async function getCart(req, res) {
       const today = getLocalDateKey(new Date(), timeZone);
       const slots = allSlots
         .filter((slot) => getLocalDateKey(slot.starts_at, timeZone) === today);
-      const { subtotal, serviceFee, total, itemCount } = await buildCartTotals(cart, items);
+      const { subtotal, serviceFee, tax, taxRate, total, itemCount } = await buildCartTotals(cart, items);
       return {
         id: cart.id,
         vendor: cart.vendors
@@ -328,6 +330,8 @@ export async function getCart(req, res) {
         })),
         subtotal,
         serviceFee,
+        tax,
+        taxRate,
         total,
         itemCount,
       };
@@ -467,7 +471,7 @@ export async function addToCart(req, res) {
     });
 
     const items = await getCartItems(cart.id, { vendorLocationId: cart.vendor_location_id });
-    const { subtotal, serviceFee, total, itemCount } = await buildCartTotals(cart, items);
+    const { subtotal, serviceFee, tax, taxRate, total, itemCount } = await buildCartTotals(cart, items);
 
     return respond(req, res, {
       success: true,
@@ -479,6 +483,8 @@ export async function addToCart(req, res) {
         items,
         subtotal,
         serviceFee,
+        tax,
+        taxRate,
         total,
         itemCount,
       },
@@ -541,11 +547,11 @@ export async function updateCartItem(req, res) {
       if (upError) throw upError;
     }
     const items = await getCartItems(cart.id, { vendorLocationId: cart.vendor_location_id });
-    const { subtotal, serviceFee, total, itemCount } = await buildCartTotals(cart, items);
+    const { subtotal, serviceFee, tax, taxRate, total, itemCount } = await buildCartTotals(cart, items);
 
     return respond(req, res, {
       success: true,
-      cart: { id: cart.id, items, subtotal, serviceFee, total, itemCount },
+      cart: { id: cart.id, items, subtotal, serviceFee, tax, taxRate, total, itemCount },
     });
   } catch (err) {
     return handleControllerError(res, err);
@@ -576,11 +582,11 @@ export async function removeCartItem(req, res) {
     });
 
     const items = await getCartItems(cart.id, { vendorLocationId: cart.vendor_location_id });
-    const { subtotal, serviceFee, total, itemCount } = await buildCartTotals(cart, items);
+    const { subtotal, serviceFee, tax, taxRate, total, itemCount } = await buildCartTotals(cart, items);
 
     return respond(req, res, {
       success: true,
-      cart: { id: cart.id, items, subtotal, serviceFee, total, itemCount },
+      cart: { id: cart.id, items, subtotal, serviceFee, tax, taxRate, total, itemCount },
     });
   } catch (err) {
     return handleControllerError(res, err);

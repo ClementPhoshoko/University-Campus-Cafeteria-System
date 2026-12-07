@@ -102,6 +102,8 @@ export default function CartGroup({
           <CartSummary
             subtotal={cart.subtotal || 0}
             serviceFee={cart.serviceFee || 0}
+            tax={cart.tax || 0}
+            taxRate={cart.taxRate || 0}
             total={cart.total || 0}
             selectedSlot={selectedSlot}
             now={now}

@@ -67,12 +67,13 @@ test('mock payment dispatches only changed outcomes with outcome-scoped dedupe k
   assert.match(body, /orderReference/);
 });
 
-test('customer cancel dispatches refund or cancellation to the order owner', () => {
+test('customer cancellation dispatches the cancellation event to the order owner', () => {
   const body = exportedFunctionBody(orderSource, 'cancelMyOrder');
   assertBestEffortDispatch(body, 'customer cancel');
-  assert.match(body, /order\.payment_status === 'succeeded' \? 'order\.refunded' : 'order\.cancelled'/);
+  assert.match(body, /eventKey: 'order\.cancelled'/);
+  assert.match(body, /paymentStatus: updated\?\.payment_status \|\| null/);
   assert.match(body, /dedupeKey: 'customer-cancel'/);
-  assert.match(body, /userId: order\.user_id/);
+  assert.match(body, /userId: req\.user\.id/);
   assert.match(body, /order_reference/);
 });
 

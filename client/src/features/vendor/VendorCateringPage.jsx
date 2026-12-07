@@ -172,6 +172,7 @@ export default function VendorCateringPage({ vendorId, vendorName, token, onBack
     () => (detail?.quotes || []).find((quote) => quote.status === 'accepted') || null,
     [detail],
   );
+  const quoteTaxPreview = (Math.round(((Number(quoteForm.subtotal) || 0) * Number(detail?.request?.taxRate || 0) / 100 + Number.EPSILON) * 100) / 100).toFixed(2);
 
   useEffect(() => {
     setQuoteForm(draftQuote ? {
@@ -211,7 +212,7 @@ export default function VendorCateringPage({ vendorId, vendorName, token, onBack
       const payload = {
         subtotal: Number(quoteForm.subtotal),
         service_fee: Number(quoteForm.service_fee),
-        tax: Number(quoteForm.tax || 0),
+        tax: Number(quoteTaxPreview),
         valid_until: new Date(quoteForm.valid_until).toISOString(),
         notes: quoteForm.notes.trim() || null,
       };
@@ -420,7 +421,7 @@ export default function VendorCateringPage({ vendorId, vendorName, token, onBack
                   <div className="vendor-catering__form-grid">
                     <label><span>Subtotal</span><input type="number" min="0" step="0.01" value={quoteForm.subtotal} onChange={updateQuote('subtotal')} required /></label>
                     <label><span>Service fee</span><input type="number" min="0" step="0.01" value={quoteForm.service_fee} onChange={updateQuote('service_fee')} required /></label>
-                    <label><span>Tax</span><input type="number" min="0" step="0.01" value={quoteForm.tax} onChange={updateQuote('tax')} /></label>
+                    <label><span>Tax ({Number(detail.request.taxRate || 0).toFixed(3)}%)</span><input type="number" value={quoteTaxPreview} readOnly /><small>Calculated from the menu subtotal using the active campus tax rate.</small></label>
                     <label><span>Valid until</span><input type="datetime-local" value={quoteForm.valid_until} onChange={updateQuote('valid_until')} required /></label>
                     <label className="vendor-catering__field-wide"><span>Notes</span><textarea rows="3" maxLength={2000} value={quoteForm.notes} onChange={updateQuote('notes')} /></label>
                   </div>

@@ -351,6 +351,14 @@ export function getEventDefinition(eventKey) {
   return NOTIFICATION_EVENTS[key] || { ...UNKNOWN_EVENT_DEFINITION, eventKey: key || 'unknown' };
 }
 
+/** Variables an administrator may use in a stored title/body override. */
+export function getTemplateVariables(eventKey) {
+  const definition = NOTIFICATION_EVENTS[eventKey];
+  if (!definition) return [];
+  const source = `${definition.titleTemplate} ${definition.bodyTemplate}`;
+  return [...new Set([...source.matchAll(/\{([A-Za-z0-9_]+)\}/g)].map((match) => match[1]))].sort();
+}
+
 /** Apply the canonical client defaults for a stored preferences object. */
 export function resolveNotificationPreferences(preferences = {}) {
   const stored = preferences && typeof preferences === 'object' && !Array.isArray(preferences)

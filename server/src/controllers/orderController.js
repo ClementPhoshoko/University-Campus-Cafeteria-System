@@ -7,6 +7,7 @@ import { parsePagination, buildPagination } from '../utils/pagination.js';
 import { isUuid } from '../validators/vendorValidators.js';
 import { writeAudit } from '../utils/audit.js';
 import { calculateServiceFee } from '../utils/feeCalculator.js';
+import { calculateTax } from '../utils/taxCalculator.js';
 import { expireCartIfExpired } from '../services/cartExpiry.js';
 import { resolveUnitPrice } from '../utils/pricing.js';
 import { generateOrderReference } from '../utils/orderReference.js';
@@ -204,12 +205,14 @@ export async function createOrder(req, res) {
     });
 
     const serviceFee = await calculateServiceFee(subtotal, { siteId: location.site_id, vendorLocationId });
-    const total = subtotal + serviceFee;
+    const { tax, rate: taxRate } = await calculateTax(subtotal, { siteId: location.site_id });
+    const total = subtotal + serviceFee + tax;
     const idempotencyKey = crypto.randomUUID();
     const collectionCode = generateCollectionCode();
     const collectionHash = hashCollectionCode(collectionCode);
 
-    const { data: checkout, error: checkoutError } = await db().rpc('create_order_with_inventory', {
+    const { data: checkout, error: checkoutError } = await db().rpc('create_order_with_configured_tax', {
+      p_request: {
       p_cart_id: cart.id,
       p_user_id: userId,
       p_vendor_id: vendorId,
@@ -225,13 +228,17 @@ export async function createOrder(req, res) {
       p_collection_reference_last4: collectionCode,
       p_subtotal: subtotal,
       p_service_fee: serviceFee,
-      p_total: total,
+      p_total: subtotal + serviceFee,
       p_currency: 'ZAR',
       p_payment_idempotency_key: idempotencyKey,
       p_items: orderItems,
       p_actor_id: userId,
       p_expires_at: new Date(Date.now() + 15 * 60_000).toISOString(),
+      },
+      p_tax: tax,
+      p_tax_rate: taxRate,
     });
+    if (checkoutError?.message?.includes('TAX_RATE_CHANGED')) throw new ApiError(409, 'TAX_RATE_CHANGED', 'The tax rate changed while you were checking out. Review your updated cart total and try again.');
     if (checkoutError) throw checkoutError;
     if (!checkout?.success || !checkout.order) {
       throw new ApiError(409, 'CHECKOUT_FAILED', 'Checkout could not be completed. Review your cart and try again.');
@@ -241,7 +248,7 @@ export async function createOrder(req, res) {
       action: 'INSERT',
       tableName: 'public.orders',
       recordKey: checkout.order.id,
-      newData: { vendor_id: vendorId, total, status: 'payment_pending' },
+      newData: { vendor_id: vendorId, total, tax, tax_rate: taxRate, status: 'payment_pending' },
       reason: 'Order created',
       category: 'lifecycle',
     });

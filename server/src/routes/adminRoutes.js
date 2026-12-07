@@ -22,9 +22,13 @@ import {
 } from '../controllers/complaintController.js';
 import {
   listAdminCancellationRules,
+  listAdminNotificationTemplates,
   listAdminServiceFeeRules,
+  listAdminTaxRates,
   saveAdminCancellationRule,
+  saveAdminNotificationTemplate,
   saveAdminServiceFeeRule,
+  saveAdminTaxRate,
 } from '../controllers/adminConfigurationController.js';
 
 const adminRouter = Router();
@@ -45,6 +49,11 @@ adminRouter.patch('/admin/catalogue-metadata/:type/:id', updateCatalogueMetadata
 adminRouter.get('/admin/configuration/service-fees', listAdminServiceFeeRules);
 adminRouter.post('/admin/configuration/service-fees', saveAdminServiceFeeRule);
 adminRouter.patch('/admin/configuration/service-fees/:ruleId', saveAdminServiceFeeRule);
+adminRouter.get('/admin/configuration/tax-rates', listAdminTaxRates);
+adminRouter.post('/admin/configuration/tax-rates', saveAdminTaxRate);
+adminRouter.patch('/admin/configuration/tax-rates/:rateId', saveAdminTaxRate);
+adminRouter.get('/admin/configuration/notifications', listAdminNotificationTemplates);
+adminRouter.put('/admin/configuration/notifications/:eventKey', saveAdminNotificationTemplate);
 adminRouter.get('/admin/configuration/cancellations', listAdminCancellationRules);
 adminRouter.post('/admin/configuration/cancellations', saveAdminCancellationRule);
 adminRouter.patch('/admin/configuration/cancellations/:vendorLocationId', saveAdminCancellationRule);

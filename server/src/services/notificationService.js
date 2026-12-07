@@ -3,12 +3,35 @@ import { sendNotificationEmail as defaultSendEmail } from './notificationEmail.j
 import { getProfileById as defaultGetProfile } from './profileService.js';
 import {
   NOTIFICATION_COLUMNS,
+  NOTIFICATION_EVENTS,
   getEventDefinition,
   isNotificationEnabled,
   renderTemplate,
   resolveActionPath,
   sanitizeNotificationContext,
 } from './notificationCatalog.js';
+
+async function resolveNotificationTemplate(db, eventKey, definition) {
+  if (!NOTIFICATION_EVENTS[eventKey]) return definition;
+  try {
+    const { data, error } = await db.from('notification_templates')
+      .select('title_template, body_template, is_active')
+      .eq('event_key', eventKey)
+      .maybeSingle();
+    if (error) throw error;
+    if (!data?.is_active) return definition;
+    return {
+      ...definition,
+      titleTemplate: data.title_template || definition.titleTemplate,
+      bodyTemplate: data.body_template || definition.bodyTemplate,
+    };
+  } catch (error) {
+    // Delivery keeps the built-in catalog as a safe fallback if a database
+    // migration is temporarily behind or a template read fails.
+    console.error('Notification template lookup failed; using catalog default:', error);
+    return definition;
+  }
+}
 
 /**
  * Deterministic key for one (event, resource, channel) notification.
@@ -114,8 +137,9 @@ export async function dispatchNotification(
   const profile = await readProfile(userId, db);
   if (!profile) return null;
 
-  const definition = getEventDefinition(eventKey);
+  const catalogDefinition = getEventDefinition(eventKey);
   if (!isNotificationEnabled(profile.notification_preferences, eventKey)) return null;
+  const definition = await resolveNotificationTemplate(db, eventKey, catalogDefinition);
 
   // Internal context still contains the order id for deep-link rendering and
   // template variables, but it must never leave the server in a DTO or email

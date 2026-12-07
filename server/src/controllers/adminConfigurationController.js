@@ -1,9 +1,153 @@
 import { supabaseAdmin } from '../config/supabase.js';
 import { respond } from '../utils/http.js';
 import { sendError } from '../utils/errors.js';
+import { NOTIFICATION_EVENTS, getTemplateVariables } from '../services/notificationCatalog.js';
 
 const FEE_SELECT = 'id, name, scope, site_id, vendor_location_id, fee_type, calculation_type, amount, currency, active_from, active_until, priority, is_active, updated_at';
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const TAX_SELECT = 'id, name, site_id, rate, active_from, active_until, is_active, updated_at';
+const TEMPLATE_SELECT = 'event_key, title_template, body_template, enabled_channels, is_active, updated_by, updated_at';
+
+const TEMPLATE_PREVIEW_VALUES = Object.freeze({
+  orderReference: 'MM-2026-0042', vendorName: 'Campus Cafe', collectionTime: '12:30',
+  collectionPoint: 'North Campus, Main Building', total: 'R150.00', currency: 'ZAR',
+  subject: 'Order support', caseReference: 'CASE-1042', cartUrl: '/cart',
+  vendorId: 'vendor-1', userName: 'Alex',
+});
+
+export async function listAdminNotificationTemplates(req, res) {
+  try {
+    const { data: rows, error } = await supabaseAdmin.from('notification_templates').select(TEMPLATE_SELECT);
+    if (error) throw error;
+    const byEvent = new Map((rows || []).map((row) => [row.event_key, row]));
+    const templates = Object.entries(NOTIFICATION_EVENTS).map(([eventKey, definition]) => {
+      const saved = byEvent.get(eventKey);
+      const variables = getTemplateVariables(eventKey);
+      return {
+        event_key: eventKey,
+        category: definition.category,
+        title_template: saved?.title_template || definition.titleTemplate,
+        body_template: saved?.body_template || definition.bodyTemplate,
+        enabled_channels: definition.channels,
+        updated_at: saved?.updated_at || null,
+        customized: Boolean(saved),
+        variables,
+        preview_context: Object.fromEntries(variables.map((key) => [key, TEMPLATE_PREVIEW_VALUES[key] || key])),
+      };
+    });
+    return respond(req, res, { success: true, templates }, { cacheControl: 'private, no-store' });
+  } catch (error) {
+    console.error('listAdminNotificationTemplates error:', error);
+    return sendError(res, 500, 'CONFIGURATION_READ_FAILED', 'Could not load notification templates');
+  }
+}
+
+export async function saveAdminNotificationTemplate(req, res) {
+  const eventKey = req.params.eventKey;
+  const definition = NOTIFICATION_EVENTS[eventKey];
+  if (!definition) return sendError(res, 404, 'NOTIFICATION_EVENT_NOT_FOUND', 'This notification event is not supported');
+  const body = req.body || {};
+  const title = typeof body.title_template === 'string' ? body.title_template.trim() : '';
+  const message = typeof body.body_template === 'string' ? body.body_template.trim() : '';
+  const reason = typeof body.reason === 'string' ? body.reason.trim() : '';
+  if (title.length < 2 || title.length > 120) return sendError(res, 400, 'INVALID_TEMPLATE_TITLE', 'Title must be between 2 and 120 characters');
+  if (message.length < 5 || message.length > 1000) return sendError(res, 400, 'INVALID_TEMPLATE_BODY', 'Message must be between 5 and 1,000 characters');
+  if (reason.length < 8 || reason.length > 500) return sendError(res, 400, 'INVALID_REASON', 'Enter a change reason between 8 and 500 characters');
+  if (body.expected_updated_at != null && (typeof body.expected_updated_at !== 'string' || !Number.isFinite(Date.parse(body.expected_updated_at)))) {
+    return sendError(res, 400, 'INVALID_VERSION', 'Reload this template before saving changes');
+  }
+  const allowedVariables = new Set(getTemplateVariables(eventKey));
+  const usedVariables = [...`${title} ${message}`.matchAll(/\{([A-Za-z0-9_]+)\}/g)].map((match) => match[1]);
+  const unknownVariables = [...new Set(usedVariables.filter((key) => !allowedVariables.has(key)))];
+  if (unknownVariables.length) return sendError(res, 400, 'UNKNOWN_TEMPLATE_VARIABLE', `Unsupported template variable: ${unknownVariables.join(', ')}`);
+
+  try {
+    const { data, error } = await supabaseAdmin.rpc('save_admin_notification_template', {
+      p_event_key: eventKey,
+      p_title_template: title,
+      p_body_template: message,
+      p_channels: definition.channels,
+      p_actor_id: req.user.id,
+      p_reason: reason,
+      p_expected_updated_at: body.expected_updated_at || null,
+      p_ip_address: req.ip || null,
+      p_user_agent: req.get('user-agent') || null,
+    });
+    if (error) {
+      const detail = String(error.message || '');
+      if (detail.includes('NOTIFICATION_TEMPLATE_CONFLICT')) return sendError(res, 409, 'CONFIGURATION_CONFLICT', 'This template changed since you opened it. Reload and review before saving.');
+      if (detail.includes('INVALID_NOTIFICATION_TEMPLATE')) return sendError(res, 400, 'VALIDATION_ERROR', 'The notification template values are invalid');
+      throw error;
+    }
+    return respond(req, res, { success: true, template: data?.template }, { cacheControl: 'private, no-store' });
+  } catch (error) {
+    console.error('saveAdminNotificationTemplate error:', error);
+    return sendError(res, 500, 'CONFIGURATION_SAVE_FAILED', 'Could not save the notification template');
+  }
+}
+
+export async function listAdminTaxRates(req, res) {
+  try {
+    const [{ data: rates, error: ratesError }, { data: sites, error: sitesError }] = await Promise.all([
+      supabaseAdmin.from('tax_rates').select(TAX_SELECT).order('site_id').order('active_from', { ascending: false }),
+      supabaseAdmin.from('sites').select('id, name, code').eq('is_active', true).order('name'),
+    ]);
+    if (ratesError) throw ratesError;
+    if (sitesError) throw sitesError;
+    return respond(req, res, { success: true, rates: rates || [], sites: sites || [] }, { cacheControl: 'private, no-store' });
+  } catch (error) {
+    console.error('listAdminTaxRates error:', error);
+    return sendError(res, 500, 'CONFIGURATION_READ_FAILED', 'Could not load tax rates');
+  }
+}
+
+export async function saveAdminTaxRate(req, res) {
+  const body = req.body || {};
+  const id = req.params.rateId || null;
+  const reason = typeof body.reason === 'string' ? body.reason.trim() : '';
+  const siteId = body.scope === 'site' ? body.site_id : null;
+  const payload = {
+    name: typeof body.name === 'string' ? body.name.trim() : '',
+    site_id: siteId,
+    rate: body.rate,
+    active_from: body.active_from,
+    active_until: body.active_until || null,
+    is_active: body.is_active,
+  };
+  if (reason.length < 8 || reason.length > 500) return sendError(res, 400, 'INVALID_REASON', 'Enter a change reason between 8 and 500 characters');
+  if (id && !UUID_PATTERN.test(id)) return sendError(res, 400, 'INVALID_RATE_ID', 'The tax rate ID is invalid');
+  if (payload.name.length < 3 || payload.name.length > 100) return sendError(res, 400, 'INVALID_NAME', 'Name must be between 3 and 100 characters');
+  if (!['platform', 'site'].includes(body.scope)) return sendError(res, 400, 'INVALID_SCOPE', 'Choose platform-wide or campus scope');
+  if (typeof payload.rate !== 'number' || !Number.isFinite(payload.rate) || payload.rate < 0 || payload.rate > 100) return sendError(res, 400, 'INVALID_RATE', 'Tax rate must be between 0% and 100%');
+  if (typeof payload.is_active !== 'boolean') return sendError(res, 400, 'INVALID_STATUS', 'Choose whether this tax rate is active');
+  if (typeof payload.active_from !== 'string' || !Number.isFinite(Date.parse(payload.active_from))) return sendError(res, 400, 'INVALID_ACTIVE_FROM', 'Choose a valid start date and time');
+  if (payload.active_until && (!Number.isFinite(Date.parse(payload.active_until)) || Date.parse(payload.active_until) <= Date.parse(payload.active_from))) return sendError(res, 400, 'INVALID_ACTIVE_UNTIL', 'End date must be later than the start date');
+  if (body.scope === 'site' && !UUID_PATTERN.test(siteId || '')) return sendError(res, 400, 'SITE_REQUIRED', 'Choose a valid campus for this rate');
+  if (id && typeof body.expected_updated_at !== 'string') return sendError(res, 400, 'VERSION_REQUIRED', 'Reload the rate before saving this change');
+  try {
+    const { data, error } = await supabaseAdmin.rpc('save_admin_tax_rate', {
+      p_tax_rate_id: id,
+      p_rule: payload,
+      p_actor_id: req.user.id,
+      p_reason: reason,
+      p_expected_updated_at: body.expected_updated_at || null,
+      p_ip_address: req.ip || null,
+      p_user_agent: req.get('user-agent') || null,
+    });
+    if (error) {
+      const message = String(error.message || '');
+      if (message.includes('TAX_RATE_CONFLICT')) return sendError(res, 409, 'CONFIGURATION_CONFLICT', 'This tax rate changed since you opened it. Reload and review before saving.');
+      if (message.includes('TAX_RATE_NOT_FOUND')) return sendError(res, 404, 'RATE_NOT_FOUND', 'This tax rate no longer exists');
+      if (message.includes('TAX_SITE_NOT_FOUND') || error.code === '23503') return sendError(res, 409, 'SITE_NOT_FOUND', 'The selected campus is no longer available');
+      if (message.includes('INVALID_TAX_RATE')) return sendError(res, 400, 'VALIDATION_ERROR', 'The tax rate values are invalid');
+      throw error;
+    }
+    return respond(req, res, { success: true, rate: data?.rate }, { cacheControl: 'private, no-store' });
+  } catch (error) {
+    console.error('saveAdminTaxRate error:', error);
+    return sendError(res, 500, 'CONFIGURATION_SAVE_FAILED', 'Could not save the tax rate');
+  }
+}
 
 export async function listAdminServiceFeeRules(req, res) {
   try {

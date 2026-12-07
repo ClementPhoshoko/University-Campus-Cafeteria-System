@@ -1,15 +1,13 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { IconAdjustments, IconAlertCircle, IconBan, IconBell, IconBolt, IconBuilding, IconCheck, IconChevronDown, IconClock, IconHistory, IconPlus, IconRefresh, IconSettings, IconShieldCheck, IconTools, IconX } from '@tabler/icons-react';
+import { IconAdjustments, IconAlertCircle, IconBan, IconBell, IconBolt, IconBuilding, IconCheck, IconChevronDown, IconClock, IconHistory, IconPercentage, IconPlus, IconRefresh, IconShieldCheck, IconX } from '@tabler/icons-react';
 import { useAuth } from '../../hooks/useAuth.js';
-import { createAdminCancellationRule, createAdminServiceFeeRule, listAdminCancellationRules, listAdminServiceFeeRules, listAuditLogs, updateAdminCancellationRule, updateAdminServiceFeeRule } from '../../services/adminApi.js';
+import { createAdminCancellationRule, createAdminServiceFeeRule, createAdminTaxRate, listAdminCancellationRules, listAdminNotificationTemplates, listAdminServiceFeeRules, listAdminTaxRates, listAuditLogs, updateAdminCancellationRule, updateAdminNotificationTemplate, updateAdminServiceFeeRule, updateAdminTaxRate } from '../../services/adminApi.js';
 
 const SECTIONS = [
-  { id: 'fees', label: 'Fees & tax', icon: IconAdjustments, active: true },
-  { id: 'general', label: 'General', icon: IconSettings },
-  { id: 'cancellations', label: 'Cancellations', icon: IconBan, active: true },
-  { id: 'features', label: 'Features', icon: IconBolt },
+  { id: 'fees', label: 'Fees', icon: IconAdjustments },
+  { id: 'tax', label: 'Tax', icon: IconPercentage },
+  { id: 'cancellations', label: 'Cancellations', icon: IconBan },
   { id: 'notifications', label: 'Notifications', icon: IconBell },
-  { id: 'maintenance', label: 'Maintenance', icon: IconTools },
 ];
 const money = (value) => new Intl.NumberFormat('en-ZA', { style: 'currency', currency: 'ZAR' }).format(Number(value || 0));
 const toJohannesburgInput = (value) => {
@@ -90,6 +88,99 @@ function FeeRuleModal({ rule, sites, locations, onClose, onSaved }) {
   </section></div>;
 }
 
+function TaxRateModal({ rate, sites, onClose, onSaved }) {
+  const { session } = useAuth();
+  const [form, setForm] = useState(() => rate ? ({ ...rate, scope: rate.site_id ? 'site' : 'platform', rate: String(rate.rate), active_from: toJohannesburgInput(rate.active_from), active_until: toJohannesburgInput(rate.active_until), reason: '' }) : ({ name: '', scope: 'platform', site_id: '', rate: '', active_from: toJohannesburgInput(new Date().toISOString()), active_until: '', is_active: true, reason: '' }));
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+  const [confirmed, setConfirmed] = useState(false);
+  const set = (key, value) => setForm((current) => ({ ...current, [key]: value }));
+  const percentage = Number(form.rate) || 0;
+
+  const submit = async (event) => {
+    event.preventDefault();
+    setError('');
+    if (!confirmed) { setError('Confirm the tax preview and effective dates before saving.'); return; }
+    setSaving(true);
+    try {
+      const payload = {
+        ...form,
+        rate: percentage,
+        site_id: form.scope === 'site' ? form.site_id : null,
+        active_from: toJohannesburgIso(form.active_from),
+        active_until: form.active_until ? toJohannesburgIso(form.active_until) : null,
+        expected_updated_at: rate?.updated_at,
+      };
+      const result = rate
+        ? await updateAdminTaxRate(session?.access_token, rate.id, payload)
+        : await createAdminTaxRate(session?.access_token, payload);
+      onSaved(result.rate);
+    } catch (saveError) {
+      setError(saveError.message || 'Could not save the tax rate.');
+    } finally { setSaving(false); }
+  };
+
+  return <div className="config-modal" role="presentation"><button type="button" className="config-modal__scrim" onClick={onClose} aria-label="Close tax rate dialog" /><section className="config-modal__panel" role="dialog" aria-modal="true" aria-labelledby="tax-modal-title">
+    <header className="config-modal__header"><div><span className="config-eyebrow">Tax configuration</span><h2 id="tax-modal-title">{rate ? 'Edit tax rate' : 'Create tax rate'}</h2><p>Applies to menu subtotal before fees. Existing order totals keep their saved tax amount.</p></div><button type="button" className="config-icon-button" onClick={onClose} aria-label="Close dialog"><IconX size={18} /></button></header>
+    <form onSubmit={submit} className="config-form"><div className="config-form__grid">
+      <label className="config-field config-field--wide"><span className="config-field__label">Rate name <i>*</i></span><input className="config-control" value={form.name} onChange={(event) => set('name', event.target.value)} minLength={3} maxLength={100} placeholder="e.g. Standard VAT" required /></label>
+      <SelectField label="Applies to" value={form.scope} onChange={(event) => { set('scope', event.target.value); set('site_id', ''); }} required><option value="platform">All campuses</option><option value="site">One campus</option></SelectField>
+      {form.scope === 'site' && <SelectField label="Campus" value={form.site_id} onChange={(event) => set('site_id', event.target.value)} required><option value="">Select a campus</option>{sites.map((site) => <option key={site.id} value={site.id}>{site.name}{site.code ? ` · ${site.code}` : ''}</option>)}</SelectField>}
+      <label className="config-field"><span className="config-field__label">Tax rate <i>*</i></span><span className="config-input-suffix"><input className="config-control" type="number" min="0" max="100" step="0.001" value={form.rate} onChange={(event) => set('rate', event.target.value)} placeholder="15.000" required /><span>%</span></span><small className="config-field__hint">Enter a percentage from 0% to 100%.</small></label>
+      <SelectField label="Rate status" value={String(form.is_active)} onChange={(event) => set('is_active', event.target.value === 'true')} required><option value="true">Active</option><option value="false">Inactive</option></SelectField>
+      <label className="config-field"><span className="config-field__label">Effective from <i>*</i></span><input className="config-control" type="datetime-local" value={form.active_from} onChange={(event) => set('active_from', event.target.value)} required /><small className="config-field__hint">Local time: Africa/Johannesburg.</small></label>
+      <label className="config-field"><span className="config-field__label">Effective until</span><input className="config-control" type="datetime-local" value={form.active_until} onChange={(event) => set('active_until', event.target.value)} min={form.active_from} /><small className="config-field__hint">Leave blank for no scheduled end.</small></label>
+      <label className="config-field config-field--wide"><span className="config-field__label">Reason for change <i>*</i></span><textarea className="config-control config-control--textarea" value={form.reason} onChange={(event) => set('reason', event.target.value)} minLength={8} maxLength={500} rows={3} placeholder="Explain why this tax rate is being created or changed…" required /><small className="config-field__hint">Saved with the administrator and before/after values in the audit log.</small></label>
+    </div>
+    <div className="config-impact"><span className="config-impact__icon"><IconPercentage size={17} /></span><div><strong>Example impact on a R100.00 menu subtotal</strong><p>Tax would be <b>{money(percentage)}</b>; the service fee is excluded from the taxable amount.</p></div></div>
+    <label className="config-confirm"><input type="checkbox" checked={confirmed} onChange={(event) => setConfirmed(event.target.checked)} /><span>I reviewed the tax rate and effective dates.</span></label>
+    {error && <div className="config-error" role="alert"><IconAlertCircle size={16} />{error}</div>}
+    <footer className="config-modal__footer"><button type="button" className="admin-action" onClick={onClose} disabled={saving}>Cancel</button><button type="submit" className="admin-action admin-action--approve" disabled={saving || !confirmed}>{saving ? 'Saving…' : rate ? 'Save tax rate' : 'Create tax rate'}</button></footer></form>
+  </section></div>;
+}
+
+function renderTemplatePreview(template, context) {
+  return template.replace(/\{([A-Za-z0-9_]+)\}/g, (_, key) => String(context?.[key] ?? `{${key}}`));
+}
+
+function NotificationTemplateModal({ template, onClose, onSaved }) {
+  const { session } = useAuth();
+  const [form, setForm] = useState({ title_template: template.title_template, body_template: template.body_template, reason: '' });
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+  const [confirmed, setConfirmed] = useState(false);
+  const set = (key, value) => setForm((current) => ({ ...current, [key]: value }));
+  const submit = async (event) => {
+    event.preventDefault();
+    setError('');
+    if (!confirmed) { setError('Confirm the message preview before saving this notification template.'); return; }
+    setSaving(true);
+    try {
+      const result = await updateAdminNotificationTemplate(session?.access_token, template.event_key, {
+        ...form,
+        expected_updated_at: template.updated_at,
+      });
+      onSaved(result.template);
+    } catch (saveError) {
+      setError(saveError.message || 'Could not save the notification template.');
+    } finally { setSaving(false); }
+  };
+  const context = template.preview_context || {};
+
+  return <div className="config-modal" role="presentation"><button type="button" className="config-modal__scrim" onClick={onClose} aria-label="Close notification template dialog" /><section className="config-modal__panel" role="dialog" aria-modal="true" aria-labelledby="notification-modal-title">
+    <header className="config-modal__header"><div><span className="config-eyebrow">Notification template · {template.event_key}</span><h2 id="notification-modal-title">Edit message</h2><p>Used for {template.enabled_channels.map((channel) => channel === 'in_app' ? 'in-app' : channel).join(' and ')} notifications. Event delivery and channel rules stay managed by the platform.</p></div><button type="button" className="config-icon-button" onClick={onClose} aria-label="Close dialog"><IconX size={18} /></button></header>
+    <form onSubmit={submit} className="config-form"><div className="config-form__grid">
+      <label className="config-field config-field--wide"><span className="config-field__label">Title <i>*</i></span><input className="config-control" value={form.title_template} onChange={(event) => set('title_template', event.target.value)} minLength={2} maxLength={120} placeholder="Short message title" required /><small className="config-field__hint">2–120 characters.</small></label>
+      <label className="config-field config-field--wide"><span className="config-field__label">Message <i>*</i></span><textarea className="config-control config-control--textarea" value={form.body_template} onChange={(event) => set('body_template', event.target.value)} minLength={5} maxLength={1000} rows={4} placeholder="Write the notification message" required /><small className="config-field__hint">5–1,000 characters. Available fields: {template.variables.map((key) => `{${key}}`).join(', ') || 'none'}.</small></label>
+      <label className="config-field config-field--wide"><span className="config-field__label">Reason for change <i>*</i></span><textarea className="config-control config-control--textarea" value={form.reason} onChange={(event) => set('reason', event.target.value)} minLength={8} maxLength={500} rows={3} placeholder="Explain why this notification message is changing…" required /><small className="config-field__hint">Saved with administrator identity and before/after values.</small></label>
+    </div>
+    <div className="config-template-preview"><span className="admin-card__eyebrow">Preview</span><strong>{renderTemplatePreview(form.title_template, context)}</strong><p>{renderTemplatePreview(form.body_template, context)}</p></div>
+    <label className="config-confirm"><input type="checkbox" checked={confirmed} onChange={(event) => setConfirmed(event.target.checked)} /><span>I reviewed the sample notification and delivery channels.</span></label>
+    {error && <div className="config-error" role="alert"><IconAlertCircle size={16} />{error}</div>}
+    <footer className="config-modal__footer"><button type="button" className="admin-action" onClick={onClose} disabled={saving}>Cancel</button><button type="submit" className="admin-action admin-action--approve" disabled={saving || !confirmed}>{saving ? 'Saving…' : 'Save message'}</button></footer></form>
+  </section></div>;
+}
+
 const DEFAULT_CANCELLATION_RULE = { cutoff_minutes_before_collection: 15, allow_cancel_after_payment: true, default_refund_percentage: 100, admin_override_allowed: false };
 
 function CancellationRuleModal({ location, onClose, onSaved }) {
@@ -142,14 +233,18 @@ function CancellationRuleModal({ location, onClose, onSaved }) {
 
 export default function AdminSettingsPage() {
   const { session } = useAuth();
-  const [data, setData] = useState({ rules: [], sites: [], vendorLocations: [], cancellationLocations: [] });
+  const [tab, setTab] = useState('fees');
+  const [data, setData] = useState({ rules: [], taxRates: [], templates: [], sites: [], vendorLocations: [], cancellationLocations: [] });
   const [logs, setLogs] = useState([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
   const [query, setQuery] = useState('');
+  const [notificationQuery, setNotificationQuery] = useState('');
   const [scope, setScope] = useState('all');
   const [status, setStatus] = useState('all');
   const [editing, setEditing] = useState(undefined);
+  const [editingTaxRate, setEditingTaxRate] = useState(undefined);
+  const [editingNotification, setEditingNotification] = useState(undefined);
   const [editingCancellation, setEditingCancellation] = useState(undefined);
   const [saveNotice, setSaveNotice] = useState('');
 
@@ -157,14 +252,18 @@ export default function AdminSettingsPage() {
     if (!session?.access_token) return;
     setLoading(true); setLoadError('');
     try {
-      const [configuration, cancellationConfig, feeAudit, cancellationAudit] = await Promise.all([
+      const [configuration, taxConfiguration, cancellationConfig, notificationConfig, feeAudit, taxAudit, cancellationAudit, notificationAudit] = await Promise.all([
         listAdminServiceFeeRules(session.access_token),
+        listAdminTaxRates(session.access_token),
         listAdminCancellationRules(session.access_token),
+        listAdminNotificationTemplates(session.access_token),
         listAuditLogs(session.access_token, { page: 1, limit: 8, table_name: 'public.fee_rules' }),
+        listAuditLogs(session.access_token, { page: 1, limit: 8, table_name: 'public.tax_rates' }),
         listAuditLogs(session.access_token, { page: 1, limit: 8, table_name: 'public.cancellation_rules' }),
+        listAuditLogs(session.access_token, { page: 1, limit: 8, table_name: 'public.notification_templates' }),
       ]);
-      setData({ rules: configuration.rules || [], sites: configuration.sites || [], vendorLocations: configuration.vendorLocations || [], cancellationLocations: cancellationConfig.locations || [] });
-      setLogs([...(feeAudit.logs || []), ...(cancellationAudit.logs || [])].sort((a, b) => new Date(b.created_at) - new Date(a.created_at)).slice(0, 6));
+      setData({ rules: configuration.rules || [], taxRates: taxConfiguration.rates || [], templates: notificationConfig.templates || [], sites: configuration.sites || [], vendorLocations: configuration.vendorLocations || [], cancellationLocations: cancellationConfig.locations || [] });
+      setLogs([...(feeAudit.logs || []), ...(taxAudit.logs || []), ...(cancellationAudit.logs || []), ...(notificationAudit.logs || [])].sort((a, b) => new Date(b.created_at) - new Date(a.created_at)).slice(0, 16));
     } catch (error) {
       setLoadError(error.message || 'Could not load configuration.');
     } finally { setLoading(false); }
@@ -177,16 +276,29 @@ export default function AdminSettingsPage() {
     return matchesSearch && (scope === 'all' || rule.scope === scope) && (status === 'all' || String(rule.is_active) === status);
   }), [data, query, scope, status]);
   const activeCount = data.rules.filter((rule) => rule.is_active).length;
+  const selectedAuditTable = tab === 'cancellations' ? 'public.cancellation_rules' : tab === 'tax' ? 'public.tax_rates' : tab === 'notifications' ? 'public.notification_templates' : 'public.fee_rules';
+  const selectedLogs = logs.filter((entry) => entry.table_name === selectedAuditTable);
+  const sectionLabel = tab === 'cancellations' ? 'cancellation' : tab === 'tax' ? 'tax' : tab === 'notifications' ? 'notification' : 'fee';
+  const filteredTemplates = data.templates.filter((template) => `${template.event_key} ${template.category} ${template.title_template} ${template.body_template}`.toLowerCase().includes(notificationQuery.toLowerCase()));
   const currentRule = (rule) => setEditing(rule || null);
+  const handleTabKeyDown = (event, index) => {
+    const direction = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0;
+    if (!direction) return;
+    event.preventDefault();
+    const next = SECTIONS[(index + direction + SECTIONS.length) % SECTIONS.length];
+    setTab(next.id);
+    requestAnimationFrame(() => document.getElementById(`admin-config-tab-${next.id}`)?.focus());
+  };
 
   return <main className="admin-config-page">
-    <header className="admin-config-heading"><div><span className="admin-config-heading__eyebrow">Admin workspace · Configuration</span><h1>Platform settings</h1><p>Manage settings that are connected to live platform behavior. Each change is validated and audit logged.</p></div><div className={`admin-config-heading__status${loadError ? ' has-error' : ''}`}><span className="admin-config-live-dot" />{loading ? 'Checking connection' : loadError ? 'Setup required' : 'Fees & cancellations connected'}</div></header>
-    <div className="admin-config-nav" aria-label="Configuration areas">{SECTIONS.map(({ id, label, icon: Icon, active }) => <span key={id} className={`admin-config-nav__item${active ? ' is-active' : ' is-deferred'}`}><Icon size={17} />{label}{active ? <span className="admin-config-nav__badge">Live</span> : <span className="admin-config-nav__badge">Later</span>}</span>)}</div>
-    <section className="admin-config-note"><IconShieldCheck size={18} /><div><strong>Only connected settings are editable</strong><p>Service-fee rules are used by cart, order and corporate calculations. Cancellation rules apply to customer cancellation requests and admin cancellations; paid cancellations create a pending refund for manual processing. Other configuration areas remain unavailable until their runtime behavior is connected.</p></div></section>
+    <header className="admin-config-heading"><div><span className="admin-config-heading__eyebrow">Admin workspace · Configuration</span><h1>Platform settings</h1><p>Manage settings that are connected to live platform behavior. Each change is validated and audit logged.</p></div><div className={`admin-config-heading__status${loadError ? ' has-error' : ''}`}><span className="admin-config-live-dot" />{loading ? 'Checking connection' : loadError ? 'Setup required' : 'Fees, tax, cancellations & notifications connected'}</div></header>
+    <nav className="admin-config-tabs" aria-label="Configuration sections"><div role="tablist" aria-label="Configuration categories">{SECTIONS.map(({ id, label, icon: Icon }, index) => <button key={id} id={`admin-config-tab-${id}`} type="button" role="tab" aria-selected={tab === id} aria-controls="admin-config-panel" tabIndex={tab === id ? 0 : -1} className={`admin-config-tab${tab === id ? ' is-active' : ''}`} onClick={() => setTab(id)} onKeyDown={(event) => handleTabKeyDown(event, index)}><Icon size={17} /><span>{label}</span></button>)}</div></nav>
+    <aside className="admin-config-note"><IconShieldCheck size={16} /><p><strong>Configuration changes are controlled and auditable.</strong> Only connected settings are editable. Each saved change requires a reason and records before-and-after values.</p></aside>
     {saveNotice && <div className="admin-config-success" role="status"><IconCheck size={16} />{saveNotice}<button type="button" onClick={() => setSaveNotice('')} aria-label="Dismiss message"><IconX size={15} /></button></div>}
-    <section className="admin-config-metrics" aria-label="Configuration summary"><article><span>Service fee rules</span><strong>{loading ? '—' : data.rules.length}</strong><small>Across all scopes</small></article><article><span>Active fee rules</span><strong>{loading ? '—' : activeCount}</strong><small>Eligible by date and scope</small></article><article><span>Cancellation locations</span><strong>{loading ? '—' : data.cancellationLocations.length}</strong><small>Configured individually</small></article></section>
-    <div className="admin-config-content">
-      <section className="admin-card admin-config-rules"><header className="admin-config-section-head"><div><span className="admin-card__eyebrow">Live configuration</span><h2>Service fee rules</h2><p>More specific scopes take precedence. Within the same scope, higher priority wins; newest start date breaks ties.</p></div><button className="admin-action admin-action--approve" type="button" onClick={() => currentRule()}><IconPlus size={15} /> New rule</button></header>
+    <div className="admin-config-content" id="admin-config-panel" role="tabpanel" aria-labelledby={`admin-config-tab-${tab}`}>
+      {tab === 'fees' && <>
+        <section className="admin-config-metrics" aria-label="Service fee summary"><article><span>Service fee rules</span><strong>{loading ? '—' : data.rules.length}</strong><small>Across all scopes</small></article><article><span>Active fee rules</span><strong>{loading ? '—' : activeCount}</strong><small>Eligible by date and scope</small></article><article><span>Calculation currency</span><strong>ZAR</strong><small>Percentage or fixed amount</small></article></section>
+        <section className="admin-card admin-config-rules"><header className="admin-config-section-head"><div><span className="admin-card__eyebrow">Live configuration</span><h2>Service fee rules</h2><p>More specific scopes take precedence. Within the same scope, higher priority wins; newest start date breaks ties.</p></div><button className="admin-action admin-action--approve" type="button" onClick={() => currentRule()}><IconPlus size={15} /> New rule</button></header>
         <div className="admin-config-filters"><label className="admin-config-search"><IconAdjustments size={16} /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search by rule or campus…" aria-label="Search fee rules" /></label><SelectField label="Scope" value={scope} onChange={(event) => setScope(event.target.value)}><option value="all">All scopes</option><option value="platform">Platform</option><option value="site">Campus</option><option value="vendor_location">Vendor location</option></SelectField><SelectField label="Status" value={status} onChange={(event) => setStatus(event.target.value)}><option value="all">All statuses</option><option value="true">Active</option><option value="false">Inactive</option></SelectField><button type="button" className="admin-action admin-config-refresh" onClick={load} disabled={loading}><IconRefresh size={15} /> Refresh</button></div>
         {loadError && <div className="config-error admin-config-load-error" role="alert"><IconAlertCircle size={16} />{loadError}<button type="button" className="admin-action" onClick={load}>Try again</button></div>}
         {loading ? <div className="admin-config-state" aria-live="polite"><span className="admin-config-spinner" />Loading configuration…</div> : !loadError && filtered.length === 0 ? <div className="admin-config-state"><span className="admin-config-empty-icon"><IconAdjustments size={20} /></span><strong>{data.rules.length ? 'No matching rules' : 'No service-fee rules yet'}</strong><span>{data.rules.length ? 'Adjust your filters or search term.' : 'Create the first rule to configure the live service fee.'}</span>{!data.rules.length && <button type="button" className="admin-action admin-action--approve" onClick={() => currentRule()}><IconPlus size={15} /> Create service-fee rule</button>}</div> : !loadError && <div className="admin-config-table-wrap"><table className="admin-table admin-config-table"><thead><tr><th>Rule</th><th>Scope</th><th>Calculation</th><th>Priority</th><th>Effective period</th><th>Status</th><th><span className="sr-only">Actions</span></th></tr></thead><tbody>{filtered.map((rule) => {
@@ -195,17 +307,41 @@ export default function AdminSettingsPage() {
           const dateActive = new Date(rule.active_from) <= new Date() && (!rule.active_until || new Date(rule.active_until) > new Date());
           return <tr key={rule.id}><td><strong className="admin-config-rule-name">{rule.name}</strong><small className="admin-config-rule-sub">Updated {displayDate(rule.updated_at)}</small></td><td><span className="admin-config-scope">{rule.scope === 'platform' ? <IconBuilding size={14} /> : <IconAdjustments size={14} />}{targetLabel}</span></td><td><strong>{rule.calculation_type === 'percentage' ? `${Number(rule.amount)}%` : money(rule.amount)}</strong><small className="admin-config-rule-sub">{rule.calculation_type === 'percentage' ? 'of subtotal' : 'fixed service fee'}</small></td><td>{rule.priority}</td><td><span>{displayDate(rule.active_from)}</span><small className="admin-config-rule-sub">Until {displayDate(rule.active_until)}</small></td><td><span className={`admin-config-status ${rule.is_active && dateActive ? 'is-active' : 'is-inactive'}`}><i />{!rule.is_active ? 'Inactive' : dateActive ? 'Active' : 'Scheduled / ended'}</span></td><td><button type="button" className="admin-link-cta" onClick={() => currentRule(rule)}>Edit</button></td></tr>;
         })}</tbody></table></div>}
-      </section>
-      <section className="admin-card admin-config-rules admin-config-cancellations"><header className="admin-config-section-head"><div><span className="admin-card__eyebrow">Live configuration</span><h2>Cancellation rules</h2><p>Rules are scoped to vendor locations. A paid cancellation creates a pending refund record; refunds are not automatically sent.</p></div><span className="admin-config-section-tag"><IconBan size={14} /> Location policies</span></header>
+        </section>
+      </>}
+      {tab === 'tax' && <>
+        <section className="admin-config-metrics" aria-label="Tax rate summary"><article><span>Tax rate rules</span><strong>{loading ? '—' : data.taxRates.length}</strong><small>Platform and campus scopes</small></article><article><span>Active rates</span><strong>{loading ? '—' : data.taxRates.filter((rate) => rate.is_active && new Date(rate.active_from) <= new Date() && (!rate.active_until || new Date(rate.active_until) > new Date())).length}</strong><small>Eligible by date and scope</small></article><article><span>Taxable base</span><strong>Menu subtotal</strong><small>Service fees are excluded</small></article></section>
+        <section className="admin-card admin-config-rules"><header className="admin-config-section-head"><div><span className="admin-card__eyebrow">Live configuration</span><h2>Tax rates</h2><p>Campus rates take precedence over the platform rate. The latest effective rate applies; new orders snapshot the calculated tax.</p></div><button className="admin-action admin-action--approve" type="button" onClick={() => setEditingTaxRate(null)}><IconPlus size={15} /> New rate</button></header>
+        {loadError && <div className="config-error admin-config-load-error" role="alert"><IconAlertCircle size={16} />{loadError}<button type="button" className="admin-action" onClick={load}>Try again</button></div>}
+        {loading ? <div className="admin-config-state"><span className="admin-config-spinner" />Loading tax rates…</div> : !loadError && data.taxRates.length === 0 ? <div className="admin-config-state"><span className="admin-config-empty-icon"><IconPercentage size={20} /></span><strong>No tax rates yet</strong><span>Create a rate to apply tax to menu subtotals at checkout.</span><button type="button" className="admin-action admin-action--approve" onClick={() => setEditingTaxRate(null)}><IconPlus size={15} /> Create tax rate</button></div> : !loadError && <div className="admin-config-table-wrap"><table className="admin-table admin-config-table"><thead><tr><th>Rate</th><th>Scope</th><th>Tax</th><th>Effective period</th><th>Status</th><th><span className="sr-only">Actions</span></th></tr></thead><tbody>{data.taxRates.map((rate) => {
+          const activeNow = rate.is_active && new Date(rate.active_from) <= new Date() && (!rate.active_until || new Date(rate.active_until) > new Date());
+          const site = data.sites.find((item) => item.id === rate.site_id);
+          return <tr key={rate.id}><td><strong className="admin-config-rule-name">{rate.name}</strong><small className="admin-config-rule-sub">Updated {displayDate(rate.updated_at)}</small></td><td><span className="admin-config-scope">{rate.site_id ? <IconBuilding size={14} /> : <IconAdjustments size={14} />}{site?.name || (rate.site_id ? 'Campus' : 'All campuses')}</span></td><td><strong>{Number(rate.rate)}%</strong><small className="admin-config-rule-sub">of menu subtotal</small></td><td><span>{displayDate(rate.active_from)}</span><small className="admin-config-rule-sub">Until {displayDate(rate.active_until)}</small></td><td><span className={`admin-config-status ${activeNow ? 'is-active' : 'is-inactive'}`}><i />{!rate.is_active ? 'Inactive' : activeNow ? 'Active' : 'Scheduled / ended'}</span></td><td><button type="button" className="admin-link-cta" onClick={() => setEditingTaxRate(rate)}>Edit</button></td></tr>;
+        })}</tbody></table></div>}
+        </section>
+      </>}
+      {tab === 'cancellations' && <>
+        <section className="admin-config-metrics" aria-label="Cancellation policy summary"><article><span>Active locations</span><strong>{loading ? '—' : data.cancellationLocations.length}</strong><small>Eligible for location policies</small></article><article><span>Custom policies</span><strong>{loading ? '—' : data.cancellationLocations.filter((location) => Boolean(location.rule)).length}</strong><small>Other locations use system defaults</small></article><article><span>Paid refund handling</span><strong>Manual</strong><small>Pending refund records are created</small></article></section>
+        <section className="admin-card admin-config-rules"><header className="admin-config-section-head"><div><span className="admin-card__eyebrow">Live configuration</span><h2>Cancellation rules</h2><p>Rules are scoped to vendor locations. A paid cancellation creates a pending refund record; refunds are not automatically sent.</p></div><span className="admin-config-section-tag"><IconBan size={14} /> Location policies</span></header>
         {loading ? <div className="admin-config-state"><span className="admin-config-spinner" />Loading cancellation rules…</div> : loadError ? <div className="admin-config-state"><strong>Could not load cancellation rules</strong><span>Refresh the configuration to try again.</span></div> : data.cancellationLocations.length === 0 ? <div className="admin-config-state"><strong>No active vendor locations</strong><span>Cancellation policies can be configured when active locations are available.</span></div> : <div className="admin-config-table-wrap"><table className="admin-table admin-config-table admin-cancellation-table"><thead><tr><th>Vendor location</th><th>Cutoff</th><th>After payment</th><th>Default refund</th><th>Admin override</th><th>Status</th><th><span className="sr-only">Actions</span></th></tr></thead><tbody>{data.cancellationLocations.map((location) => {
           const policy = location.rule || DEFAULT_CANCELLATION_RULE;
           return <tr key={location.id}><td><strong className="admin-config-rule-name">{location.vendor_name}</strong><small className="admin-config-rule-sub">{location.location_name}</small></td><td>{policy.cutoff_minutes_before_collection} min</td><td>{policy.allow_cancel_after_payment ? 'Allowed' : 'Blocked'}</td><td>{Number(policy.default_refund_percentage)}%</td><td>{policy.admin_override_allowed ? 'Allowed' : 'Blocked'}</td><td><span className={`admin-config-status ${location.rule ? 'is-active' : 'is-inactive'}`}><i />{location.rule ? 'Configured' : 'System default'}</span></td><td><button type="button" className="admin-link-cta" onClick={() => setEditingCancellation(location)}>{location.rule ? 'Edit' : 'Configure'}</button></td></tr>;
         })}</tbody></table></div>}
-      </section>
-      <aside className="admin-card admin-config-audit"><header className="admin-config-audit__head"><span className="admin-config-audit__icon"><IconHistory size={17} /></span><div><span className="admin-card__eyebrow">Change history</span><h2>Recent configuration updates</h2></div></header>{logs.length ? <ul>{logs.map((entry) => <li key={entry.id}><span className="admin-config-audit__dot" /><div><strong>{entry.actor_name || 'Administrator'} {entry.action === 'INSERT' ? 'created a rule' : 'updated a rule'}</strong><p>{entry.reason || 'Configuration change'}</p><time>{displayDate(entry.created_at)}</time></div></li>)}</ul> : <div className="admin-config-audit__empty">{loading ? 'Loading history…' : 'Fee and cancellation rule changes will appear here after they are saved.'}</div>}<p className="admin-config-audit__foot"><IconCheck size={14} /> Each saved change records the administrator, reason and before/after values.</p></aside>
+        </section>
+      </>}
+      {tab === 'notifications' && <>
+        <section className="admin-config-metrics" aria-label="Notification template summary"><article><span>Notification events</span><strong>{loading ? '—' : data.templates.length}</strong><small>Registered in the server catalog</small></article><article><span>Email events</span><strong>{loading ? '—' : data.templates.filter((template) => template.enabled_channels.includes('email')).length}</strong><small>Uses the existing email sender</small></article><article><span>Custom messages</span><strong>{loading ? '—' : data.templates.filter((template) => template.customized).length}</strong><small>Audited overrides</small></article></section>
+        <section className="admin-card admin-config-rules"><header className="admin-config-section-head"><div><span className="admin-card__eyebrow">Connected notification events</span><h2>Notification messages</h2><p>Text overrides use the registered event variables. Existing delivery preferences and supported channels remain in effect.</p></div></header>
+        <div className="admin-config-filters"><label className="admin-config-search"><IconBell size={16} /><input value={notificationQuery} onChange={(event) => setNotificationQuery(event.target.value)} placeholder="Search event or message…" aria-label="Search notification templates" /></label><button type="button" className="admin-action admin-config-refresh" onClick={load} disabled={loading}><IconRefresh size={15} /> Refresh</button></div>
+        {loadError && <div className="config-error admin-config-load-error" role="alert"><IconAlertCircle size={16} />{loadError}<button type="button" className="admin-action" onClick={load}>Try again</button></div>}
+        {loading ? <div className="admin-config-state"><span className="admin-config-spinner" />Loading notification templates…</div> : !loadError && filteredTemplates.length === 0 ? <div className="admin-config-state"><span className="admin-config-empty-icon"><IconBell size={20} /></span><strong>No notification events match</strong><span>Try another event key or message search.</span></div> : !loadError && <div className="admin-config-table-wrap"><table className="admin-table admin-config-table admin-notification-templates"><thead><tr><th>Event</th><th>Message</th><th>Channels</th><th>Status</th><th><span className="sr-only">Actions</span></th></tr></thead><tbody>{filteredTemplates.map((template) => <tr key={template.event_key}><td><strong className="admin-config-rule-name">{template.event_key}</strong><small className="admin-config-rule-sub">{template.category}</small></td><td><strong className="admin-config-rule-name">{template.title_template}</strong><small className="admin-config-rule-sub admin-config-template-body">{template.body_template}</small></td><td><span className="admin-config-channels">{template.enabled_channels.map((channel) => <span key={channel}>{channel === 'in_app' ? 'In app' : 'Email'}</span>)}</span></td><td><span className={`admin-config-status ${template.customized ? 'is-active' : 'is-inactive'}`}><i />{template.customized ? 'Customized' : 'Catalog default'}</span></td><td><button type="button" className="admin-link-cta" onClick={() => setEditingNotification(template)}>Edit message</button></td></tr>)}</tbody></table></div>}
+        </section>
+      </>}
+      <aside className="admin-card admin-config-audit"><header className="admin-config-audit__head"><span className="admin-config-audit__icon"><IconHistory size={17} /></span><div><span className="admin-card__eyebrow">Change history</span><h2>Recent {sectionLabel} updates</h2></div></header>{selectedLogs.length ? <ul>{selectedLogs.map((entry) => <li key={entry.id}><span className="admin-config-audit__dot" /><div><strong>{entry.actor_name || 'Administrator'} {entry.action === 'INSERT' ? 'created a rule' : 'updated a rule'}</strong><p>{entry.reason || 'Configuration change'}</p><time>{displayDate(entry.created_at)}</time></div></li>)}</ul> : <div className="admin-config-audit__empty">{loading ? 'Loading history…' : `No ${sectionLabel} changes have been recorded yet.`}</div>}<p className="admin-config-audit__foot"><IconCheck size={14} /> Each saved change records the administrator, reason and before/after values.</p></aside>
     </div>
-    <div className="admin-config-deferred"><div><span className="admin-card__eyebrow">Coming in a later phase</span><h2>More configuration areas</h2><p>These sections will be enabled after their settings are connected to real platform behavior.</p></div><div className="admin-config-deferred__items">{SECTIONS.filter((section) => !section.active).map(({ id, label, icon: Icon }) => <span key={id}><Icon size={15} />{label}<small>Not connected</small></span>)}</div></div>
     {editing !== undefined && <FeeRuleModal key={editing?.id || 'new'} rule={editing} sites={data.sites} locations={data.vendorLocations} onClose={() => setEditing(undefined)} onSaved={async () => { setEditing(undefined); setSaveNotice('Service-fee rule saved and audit logged.'); await load(); }} />}
+    {editingTaxRate !== undefined && <TaxRateModal key={editingTaxRate?.id || 'new-tax'} rate={editingTaxRate} sites={data.sites} onClose={() => setEditingTaxRate(undefined)} onSaved={async () => { setEditingTaxRate(undefined); setSaveNotice('Tax rate saved and audit logged.'); await load(); }} />}
+    {editingNotification && <NotificationTemplateModal key={editingNotification.event_key} template={editingNotification} onClose={() => setEditingNotification(undefined)} onSaved={async () => { setEditingNotification(undefined); setSaveNotice('Notification message saved and audit logged.'); await load(); }} />}
     {editingCancellation && <CancellationRuleModal key={editingCancellation.id} location={editingCancellation} onClose={() => setEditingCancellation(undefined)} onSaved={async () => { setEditingCancellation(undefined); setSaveNotice('Cancellation rule saved and audit logged.'); await load(); }} />}
   </main>;
 }

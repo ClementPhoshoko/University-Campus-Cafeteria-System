@@ -58,12 +58,17 @@ test('service-fee persistence migration versions writes and commits audit data i
   assert.match(migration, /to service_role/);
 });
 
-test('settings UI uses the persisted fee API and visibly defers unconnected settings', async () => {
+test('settings UI uses persisted configuration and exposes working tabs only for implemented settings', async () => {
   const page = await readFile(new URL('../../client/src/features/admin/AdminSettingsPage.jsx', import.meta.url), 'utf8');
   assert.match(page, /listAdminServiceFeeRules/);
   assert.match(page, /createAdminServiceFeeRule/);
+  assert.match(page, /IconBolt.*from '@tabler\/icons-react'/);
   assert.match(page, /updateAdminServiceFeeRule/);
-  assert.match(page, /Coming in a later phase/);
+  assert.match(page, /role="tablist"/);
+  assert.match(page, /onClick=\{\(\) => setTab\(id\)\}/);
+  assert.match(page, /id: 'tax', label: 'Tax'/);
+  assert.match(page, /handleTabKeyDown/);
+  assert.doesNotMatch(page, /coming soon|coming later|\bSoon\b/i);
   assert.match(page, /higher priority wins/);
   assert.doesNotMatch(page, /adminMockData/);
 });

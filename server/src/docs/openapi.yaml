@@ -124,6 +124,111 @@ paths:
         '403': { description: Administrator role required }
         '404': { description: Fee rule not found }
         '409': { description: Fee rule changed since it was read }
+  '/admin/configuration/tax-rates':
+    get:
+      tags: [Administration]
+      summary: List effective-dated platform and campus tax rates
+      description: Admin-only. Campus rates override the platform rate. Rates apply to menu subtotal; service fees are excluded.
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Tax rates and active campuses }
+        '403': { description: Administrator role required }
+    post:
+      tags: [Administration]
+      summary: Create an effective-dated tax rate
+      description: Admin-only. New orders snapshot the calculated tax; existing orders keep their saved amount.
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, scope, rate, active_from, is_active, reason]
+              properties:
+                name: { type: string, minLength: 3, maxLength: 100 }
+                scope: { type: string, enum: [platform, site] }
+                site_id: { type: string, format: uuid }
+                rate: { type: number, minimum: 0, maximum: 100 }
+                active_from: { type: string, format: date-time }
+                active_until: { type: string, format: date-time, nullable: true }
+                is_active: { type: boolean }
+                reason: { type: string, minLength: 8, maxLength: 500 }
+      responses:
+        '200': { description: Tax rate created and audited }
+        '400': { description: Validation error }
+        '403': { description: Administrator role required }
+  '/admin/configuration/tax-rates/{rateId}':
+    patch:
+      tags: [Administration]
+      summary: Update a tax rate
+      description: Admin-only optimistic-concurrency update. Include expected_updated_at from the last read; stale writes return 409.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: path
+          name: rateId
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, scope, rate, active_from, is_active, reason, expected_updated_at]
+              properties:
+                name: { type: string }
+                scope: { type: string, enum: [platform, site] }
+                site_id: { type: string, format: uuid }
+                rate: { type: number, minimum: 0, maximum: 100 }
+                active_from: { type: string, format: date-time }
+                active_until: { type: string, format: date-time, nullable: true }
+                is_active: { type: boolean }
+                reason: { type: string, minLength: 8, maxLength: 500 }
+                expected_updated_at: { type: string, format: date-time }
+      responses:
+        '200': { description: Tax rate updated and audited }
+        '400': { description: Validation error }
+        '403': { description: Administrator role required }
+        '409': { description: Tax rate changed since it was read }
+  '/admin/configuration/notifications':
+    get:
+      tags: [Administration]
+      summary: List registered notification message templates
+      description: Admin-only. Returns server-owned event keys, supported channels, allowed variables, and any persisted text overrides.
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Registered notification templates }
+        '403': { description: Administrator role required }
+  '/admin/configuration/notifications/{eventKey}':
+    put:
+      tags: [Administration]
+      summary: Create or update a registered notification message
+      description: Admin-only. Text changes are audited atomically. Event activation, preferences, and channel support remain controlled by the server catalog.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: path
+          name: eventKey
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [title_template, body_template, reason]
+              properties:
+                title_template: { type: string, minLength: 2, maxLength: 120 }
+                body_template: { type: string, minLength: 5, maxLength: 1000 }
+                reason: { type: string, minLength: 8, maxLength: 500 }
+                expected_updated_at: { type: string, format: date-time, nullable: true }
+      responses:
+        '200': { description: Message saved and audited }
+        '400': { description: Validation error or unsupported variable }
+        '403': { description: Administrator role required }
+        '404': { description: Notification event not registered }
+        '409': { description: Message changed since it was read }
   '/admin/configuration/cancellations':
     get:
       tags: [Administration]
