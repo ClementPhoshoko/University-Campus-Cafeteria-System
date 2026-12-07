@@ -14,7 +14,7 @@ export function startInventoryExpiryWorker() {
         console.info(`Expired ${data.expired_orders} pending order inventory hold(s).`);
       }
     } catch (error) {
-      console.error('Inventory reservation expiry worker failed:', error.message || error);
+      console.error('Inventory reservation expiry worker failed:', error);
     } finally {
       running = false;
     }

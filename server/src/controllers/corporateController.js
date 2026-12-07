@@ -280,9 +280,10 @@ export async function createCorporateRequest(req, res) {
 
     const serviceFee = await calculateServiceFee(subtotal, {
       siteId: location.site_id,
+      vendorId: value.vendorId,
       vendorLocationId: location.id,
     });
-    const { tax, rate: taxRate } = await calculateTax(subtotal, { siteId: location.site_id });
+    const { tax, rate: taxRate } = await calculateTax(subtotal, { siteId: location.site_id, vendorId: value.vendorId });
     const total = money(subtotal + serviceFee + tax);
     const idempotencyKey = globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random()}`;
 

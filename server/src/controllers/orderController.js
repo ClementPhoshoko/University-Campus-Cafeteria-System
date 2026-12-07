@@ -204,8 +204,8 @@ export async function createOrder(req, res) {
       };
     });
 
-    const serviceFee = await calculateServiceFee(subtotal, { siteId: location.site_id, vendorLocationId });
-    const { tax, rate: taxRate } = await calculateTax(subtotal, { siteId: location.site_id });
+    const serviceFee = await calculateServiceFee(subtotal, { siteId: location.site_id, vendorId, vendorLocationId });
+    const { tax, rate: taxRate } = await calculateTax(subtotal, { siteId: location.site_id, vendorId });
     const total = subtotal + serviceFee + tax;
     const idempotencyKey = crypto.randomUUID();
     const collectionCode = generateCollectionCode();

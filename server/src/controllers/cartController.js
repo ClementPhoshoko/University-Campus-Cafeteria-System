@@ -161,9 +161,10 @@ async function buildCartTotals(cart, items) {
   const { subtotal, itemCount } = calculateCartSubtotal(items);
   const serviceFee = await calculateServiceFee(subtotal, {
     siteId: cart.vendor_locations?.site_id,
+    vendorId: cart.vendor_id,
     vendorLocationId: cart.vendor_location_id,
   });
-  const { tax, rate: taxRate } = await calculateTax(subtotal, { siteId: cart.vendor_locations?.site_id });
+  const { tax, rate: taxRate } = await calculateTax(subtotal, { siteId: cart.vendor_locations?.site_id, vendorId: cart.vendor_id });
   return { subtotal, serviceFee, tax, taxRate, total: subtotal + serviceFee + tax, itemCount };
 }
 

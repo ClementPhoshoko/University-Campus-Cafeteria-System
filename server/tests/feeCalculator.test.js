@@ -8,11 +8,24 @@ test('selects the most specific active service fee rule', () => {
   const rules = [
     { scope: 'platform', calculation_type: 'percentage', amount: 5, active_from: '2025-01-01T00:00:00Z' },
     { scope: 'site', site_id: 'site-1', calculation_type: 'fixed', amount: 10, active_from: '2025-01-01T00:00:00Z' },
+    { scope: 'vendor', vendor_id: 'vendor-1', calculation_type: 'fixed', amount: 11, active_from: '2025-01-01T00:00:00Z' },
     { scope: 'vendor_location', vendor_location_id: 'location-1', calculation_type: 'fixed', amount: 12, active_from: '2025-01-01T00:00:00Z' },
     { scope: 'vendor_location', vendor_location_id: 'location-1', calculation_type: 'fixed', amount: 20, active_from: '2025-01-01T00:00:00Z', active_until: '2026-10-15T07:59:59Z' },
   ];
 
-  assert.equal(selectApplicableFeeRule(rules, { siteId: 'site-1', vendorLocationId: 'location-1', now }).amount, 12);
+  assert.equal(selectApplicableFeeRule(rules, { siteId: 'site-1', vendorId: 'vendor-1', vendorLocationId: 'location-1', now }).amount, 12);
+  assert.equal(selectApplicableFeeRule(rules, { siteId: 'site-1', vendorLocationId: 'other-location', now }).amount, 10);
+});
+
+test('vendor-wide service fee overrides legacy campus rules at all vendor locations', () => {
+  const rules = [
+    { scope: 'platform', calculation_type: 'percentage', amount: 5, active_from: '2025-01-01T00:00:00Z' },
+    { scope: 'site', site_id: 'site-1', calculation_type: 'fixed', amount: 10, active_from: '2025-01-01T00:00:00Z' },
+    { scope: 'vendor', vendor_id: 'vendor-1', calculation_type: 'fixed', amount: 11, active_from: '2025-01-01T00:00:00Z' },
+  ];
+
+  assert.equal(selectApplicableFeeRule(rules, { siteId: 'site-1', vendorId: 'vendor-1', vendorLocationId: 'location-a', now }).amount, 11);
+  assert.equal(selectApplicableFeeRule(rules, { siteId: 'site-1', vendorId: 'vendor-1', vendorLocationId: 'location-b', now }).amount, 11);
 });
 
 test('uses priority for equally specific service fee rules', () => {

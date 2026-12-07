@@ -54,7 +54,7 @@ paths:
     get:
       tags: [Administration]
       summary: List live service-fee configuration and active scope options
-      description: Admin-only. Returns service-fee rules with active campuses and vendor locations. Other fee types are excluded until connected to runtime behavior.
+      description: Admin-only. Returns service-fee rules, approved vendors, and legacy campus/location fallbacks. New rules can target the platform or all locations for one vendor.
       security: [{ bearerAuth: [] }]
       responses:
         '200': { description: Service-fee rules and scope options }
@@ -62,7 +62,7 @@ paths:
     post:
       tags: [Administration]
       summary: Create a service-fee rule
-      description: Admin-only. Validates ZAR percentage/fixed fees, effective dates, scope and priority; writes the rule and its audit event atomically.
+      description: Admin-only. New rules can be platform-wide or vendor-wide (all locations for one restaurant). Legacy campus and location rules are read/edit-only fallbacks. Validates ZAR percentage/fixed fees, effective dates, scope and priority; writes the rule and its audit event atomically.
       security: [{ bearerAuth: [] }]
       requestBody:
         required: true
@@ -73,9 +73,8 @@ paths:
               required: [name, scope, calculation_type, amount, active_from, priority, is_active, reason]
               properties:
                 name: { type: string, minLength: 3, maxLength: 100 }
-                scope: { type: string, enum: [platform, site, vendor_location] }
-                site_id: { type: string, format: uuid }
-                vendor_location_id: { type: string, format: uuid }
+                scope: { type: string, enum: [platform, vendor] }
+                vendor_id: { type: string, format: uuid, description: Required for vendor scope }
                 calculation_type: { type: string, enum: [fixed, percentage] }
                 amount: { type: number, minimum: 0 }
                 active_from: { type: string, format: date-time }
@@ -91,7 +90,7 @@ paths:
     patch:
       tags: [Administration]
       summary: Update a service-fee rule
-      description: Admin-only optimistic-concurrency update. Include expected_updated_at from the last read; stale updates return 409. The change and audit event are atomic.
+      description: Admin-only optimistic-concurrency update. Include expected_updated_at from the last read; stale updates return 409. Legacy campus/location rules may be edited only without changing their scope target. The change and audit event are atomic.
       security: [{ bearerAuth: [] }]
       parameters:
         - in: path
@@ -107,8 +106,9 @@ paths:
               required: [name, scope, calculation_type, amount, active_from, priority, is_active, reason, expected_updated_at]
               properties:
                 name: { type: string }
-                scope: { type: string, enum: [platform, site, vendor_location] }
+                scope: { type: string, enum: [platform, vendor, site, vendor_location] }
                 site_id: { type: string, format: uuid }
+                vendor_id: { type: string, format: uuid }
                 vendor_location_id: { type: string, format: uuid }
                 calculation_type: { type: string, enum: [fixed, percentage] }
                 amount: { type: number, minimum: 0 }
@@ -127,16 +127,16 @@ paths:
   '/admin/configuration/tax-rates':
     get:
       tags: [Administration]
-      summary: List effective-dated platform and campus tax rates
-      description: Admin-only. Campus rates override the platform rate. Rates apply to menu subtotal; service fees are excluded.
+      summary: List effective-dated platform and vendor tax rates
+      description: Admin-only. Vendor-wide rates apply to every location belonging to that restaurant and override legacy campus fallbacks and the platform rate. Rates apply to menu subtotal; service fees are excluded.
       security: [{ bearerAuth: [] }]
       responses:
-        '200': { description: Tax rates and active campuses }
+        '200': { description: Tax rates, approved vendors, and legacy campus fallback labels }
         '403': { description: Administrator role required }
     post:
       tags: [Administration]
       summary: Create an effective-dated tax rate
-      description: Admin-only. New orders snapshot the calculated tax; existing orders keep their saved amount.
+      description: Admin-only. New rates can be platform-wide or vendor-wide. New orders snapshot the calculated tax; existing orders keep their saved amount.
       security: [{ bearerAuth: [] }]
       requestBody:
         required: true
@@ -147,8 +147,8 @@ paths:
               required: [name, scope, rate, active_from, is_active, reason]
               properties:
                 name: { type: string, minLength: 3, maxLength: 100 }
-                scope: { type: string, enum: [platform, site] }
-                site_id: { type: string, format: uuid }
+                scope: { type: string, enum: [platform, vendor] }
+                vendor_id: { type: string, format: uuid, description: Required for vendor scope }
                 rate: { type: number, minimum: 0, maximum: 100 }
                 active_from: { type: string, format: date-time }
                 active_until: { type: string, format: date-time, nullable: true }
@@ -162,7 +162,7 @@ paths:
     patch:
       tags: [Administration]
       summary: Update a tax rate
-      description: Admin-only optimistic-concurrency update. Include expected_updated_at from the last read; stale writes return 409.
+      description: Admin-only optimistic-concurrency update. Include expected_updated_at from the last read; stale writes return 409. Existing campus fallback rows may be edited without changing their target; new rates can only be platform-wide or vendor-wide.
       security: [{ bearerAuth: [] }]
       parameters:
         - in: path
@@ -178,8 +178,9 @@ paths:
               required: [name, scope, rate, active_from, is_active, reason, expected_updated_at]
               properties:
                 name: { type: string }
-                scope: { type: string, enum: [platform, site] }
+                scope: { type: string, enum: [platform, vendor, site] }
                 site_id: { type: string, format: uuid }
+                vendor_id: { type: string, format: uuid }
                 rate: { type: number, minimum: 0, maximum: 100 }
                 active_from: { type: string, format: date-time }
                 active_until: { type: string, format: date-time, nullable: true }

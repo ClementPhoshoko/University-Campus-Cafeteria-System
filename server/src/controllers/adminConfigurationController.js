@@ -3,9 +3,9 @@ import { respond } from '../utils/http.js';
 import { sendError } from '../utils/errors.js';
 import { NOTIFICATION_EVENTS, getTemplateVariables } from '../services/notificationCatalog.js';
 
-const FEE_SELECT = 'id, name, scope, site_id, vendor_location_id, fee_type, calculation_type, amount, currency, active_from, active_until, priority, is_active, updated_at';
+const FEE_SELECT = 'id, name, scope, site_id, vendor_id, vendor_location_id, fee_type, calculation_type, amount, currency, active_from, active_until, priority, is_active, updated_at';
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-const TAX_SELECT = 'id, name, site_id, rate, active_from, active_until, is_active, updated_at';
+const TAX_SELECT = 'id, name, site_id, vendor_id, rate, active_from, active_until, is_active, updated_at';
 const TEMPLATE_SELECT = 'event_key, title_template, body_template, enabled_channels, is_active, updated_by, updated_at';
 
 const TEMPLATE_PREVIEW_VALUES = Object.freeze({
@@ -88,13 +88,15 @@ export async function saveAdminNotificationTemplate(req, res) {
 
 export async function listAdminTaxRates(req, res) {
   try {
-    const [{ data: rates, error: ratesError }, { data: sites, error: sitesError }] = await Promise.all([
-      supabaseAdmin.from('tax_rates').select(TAX_SELECT).order('site_id').order('active_from', { ascending: false }),
+    const [{ data: rates, error: ratesError }, { data: sites, error: sitesError }, { data: vendors, error: vendorsError }] = await Promise.all([
+      supabaseAdmin.from('tax_rates').select(TAX_SELECT).order('vendor_id').order('site_id').order('active_from', { ascending: false }),
       supabaseAdmin.from('sites').select('id, name, code').eq('is_active', true).order('name'),
+      supabaseAdmin.from('vendors').select('id, name').eq('status', 'approved').order('name'),
     ]);
     if (ratesError) throw ratesError;
     if (sitesError) throw sitesError;
-    return respond(req, res, { success: true, rates: rates || [], sites: sites || [] }, { cacheControl: 'private, no-store' });
+    if (vendorsError) throw vendorsError;
+    return respond(req, res, { success: true, rates: rates || [], sites: sites || [], vendors: vendors || [] }, { cacheControl: 'private, no-store' });
   } catch (error) {
     console.error('listAdminTaxRates error:', error);
     return sendError(res, 500, 'CONFIGURATION_READ_FAILED', 'Could not load tax rates');
@@ -106,9 +108,11 @@ export async function saveAdminTaxRate(req, res) {
   const id = req.params.rateId || null;
   const reason = typeof body.reason === 'string' ? body.reason.trim() : '';
   const siteId = body.scope === 'site' ? body.site_id : null;
+  const vendorId = body.scope === 'vendor' ? body.vendor_id : null;
   const payload = {
     name: typeof body.name === 'string' ? body.name.trim() : '',
     site_id: siteId,
+    vendor_id: vendorId,
     rate: body.rate,
     active_from: body.active_from,
     active_until: body.active_until || null,
@@ -117,12 +121,13 @@ export async function saveAdminTaxRate(req, res) {
   if (reason.length < 8 || reason.length > 500) return sendError(res, 400, 'INVALID_REASON', 'Enter a change reason between 8 and 500 characters');
   if (id && !UUID_PATTERN.test(id)) return sendError(res, 400, 'INVALID_RATE_ID', 'The tax rate ID is invalid');
   if (payload.name.length < 3 || payload.name.length > 100) return sendError(res, 400, 'INVALID_NAME', 'Name must be between 3 and 100 characters');
-  if (!['platform', 'site'].includes(body.scope)) return sendError(res, 400, 'INVALID_SCOPE', 'Choose platform-wide or campus scope');
+  if (!['platform', 'site', 'vendor'].includes(body.scope)) return sendError(res, 400, 'INVALID_SCOPE', 'Choose platform-wide or vendor-wide scope');
   if (typeof payload.rate !== 'number' || !Number.isFinite(payload.rate) || payload.rate < 0 || payload.rate > 100) return sendError(res, 400, 'INVALID_RATE', 'Tax rate must be between 0% and 100%');
   if (typeof payload.is_active !== 'boolean') return sendError(res, 400, 'INVALID_STATUS', 'Choose whether this tax rate is active');
   if (typeof payload.active_from !== 'string' || !Number.isFinite(Date.parse(payload.active_from))) return sendError(res, 400, 'INVALID_ACTIVE_FROM', 'Choose a valid start date and time');
   if (payload.active_until && (!Number.isFinite(Date.parse(payload.active_until)) || Date.parse(payload.active_until) <= Date.parse(payload.active_from))) return sendError(res, 400, 'INVALID_ACTIVE_UNTIL', 'End date must be later than the start date');
-  if (body.scope === 'site' && !UUID_PATTERN.test(siteId || '')) return sendError(res, 400, 'SITE_REQUIRED', 'Choose a valid campus for this rate');
+  if (body.scope === 'site' && (!id || !UUID_PATTERN.test(siteId || ''))) return sendError(res, 400, 'SITE_REQUIRED', 'Existing campus fallback rules can only be edited, not created');
+  if (body.scope === 'vendor' && !UUID_PATTERN.test(vendorId || '')) return sendError(res, 400, 'VENDOR_REQUIRED', 'Choose a vendor for this rate');
   if (id && typeof body.expected_updated_at !== 'string') return sendError(res, 400, 'VERSION_REQUIRED', 'Reload the rate before saving this change');
   try {
     const { data, error } = await supabaseAdmin.rpc('save_admin_tax_rate', {
@@ -138,7 +143,8 @@ export async function saveAdminTaxRate(req, res) {
       const message = String(error.message || '');
       if (message.includes('TAX_RATE_CONFLICT')) return sendError(res, 409, 'CONFIGURATION_CONFLICT', 'This tax rate changed since you opened it. Reload and review before saving.');
       if (message.includes('TAX_RATE_NOT_FOUND')) return sendError(res, 404, 'RATE_NOT_FOUND', 'This tax rate no longer exists');
-      if (message.includes('TAX_SITE_NOT_FOUND') || error.code === '23503') return sendError(res, 409, 'SITE_NOT_FOUND', 'The selected campus is no longer available');
+      if (message.includes('TAX_SITE_NOT_FOUND') || error.code === '23503') return sendError(res, 409, 'SITE_NOT_FOUND', 'The legacy campus fallback is no longer available');
+      if (message.includes('TAX_VENDOR_NOT_FOUND')) return sendError(res, 409, 'VENDOR_NOT_FOUND', 'The selected vendor is no longer available');
       if (message.includes('INVALID_TAX_RATE')) return sendError(res, 400, 'VALIDATION_ERROR', 'The tax rate values are invalid');
       throw error;
     }
@@ -151,18 +157,21 @@ export async function saveAdminTaxRate(req, res) {
 
 export async function listAdminServiceFeeRules(req, res) {
   try {
-    const [{ data: rules, error: rulesError }, { data: sites, error: sitesError }, { data: locations, error: locationsError }] = await Promise.all([
+    const [{ data: rules, error: rulesError }, { data: sites, error: sitesError }, { data: locations, error: locationsError }, { data: vendors, error: vendorsError }] = await Promise.all([
       supabaseAdmin.from('fee_rules').select(FEE_SELECT).eq('fee_type', 'service_fee').order('scope').order('priority', { ascending: false }).order('active_from', { ascending: false }),
       supabaseAdmin.from('sites').select('id, name, code').eq('is_active', true).order('name'),
       supabaseAdmin.from('vendor_locations').select('id, site_id, vendor_id, vendors(name), buildings(name), sites(name)').eq('is_active', true).order('created_at'),
+      supabaseAdmin.from('vendors').select('id, name').eq('status', 'approved').order('name'),
     ]);
     if (rulesError) throw rulesError;
     if (sitesError) throw sitesError;
     if (locationsError) throw locationsError;
+    if (vendorsError) throw vendorsError;
     return respond(req, res, {
       success: true,
       rules: rules || [],
       sites: sites || [],
+      vendors: vendors || [],
       vendorLocations: (locations || []).map((item) => ({
         id: item.id,
         name: [item.buildings?.name, item.sites?.name].filter(Boolean).join(' · ') || 'Vendor location',
@@ -192,6 +201,7 @@ export async function saveAdminServiceFeeRule(req, res) {
     name: typeof body.name === 'string' ? body.name.trim() : '',
     scope: body.scope,
     site_id: body.scope === 'site' ? body.site_id : null,
+    vendor_id: body.scope === 'vendor' ? body.vendor_id : null,
     vendor_location_id: body.scope === 'vendor_location' ? body.vendor_location_id : null,
     calculation_type: body.calculation_type,
     amount: body.amount,
@@ -202,7 +212,7 @@ export async function saveAdminServiceFeeRule(req, res) {
     is_active: body.is_active,
   };
   if (payload.name.length < 3 || payload.name.length > 100) return sendError(res, 400, 'INVALID_NAME', 'Name must be between 3 and 100 characters');
-  if (!['platform', 'site', 'vendor_location'].includes(payload.scope)) return sendError(res, 400, 'INVALID_SCOPE', 'Choose a valid rule scope');
+  if (!['platform', 'site', 'vendor_location', 'vendor'].includes(payload.scope)) return sendError(res, 400, 'INVALID_SCOPE', 'Choose a valid rule scope');
   if (!['fixed', 'percentage'].includes(payload.calculation_type)) return sendError(res, 400, 'INVALID_CALCULATION_TYPE', 'Choose fixed amount or percentage');
   if (typeof payload.amount !== 'number' || !Number.isFinite(payload.amount) || payload.amount < 0 || payload.amount > (payload.calculation_type === 'percentage' ? 100 : 100000)) {
     return sendError(res, 400, 'INVALID_AMOUNT', payload.calculation_type === 'percentage' ? 'Percentage must be between 0 and 100' : 'Fixed fee must be between R0 and R100,000');
@@ -211,9 +221,10 @@ export async function saveAdminServiceFeeRule(req, res) {
   if (typeof payload.is_active !== 'boolean') return sendError(res, 400, 'INVALID_STATUS', 'Choose whether this rule is active');
   if (typeof payload.active_from !== 'string' || !Number.isFinite(Date.parse(payload.active_from))) return sendError(res, 400, 'INVALID_ACTIVE_FROM', 'Choose a valid start date and time');
   if (payload.active_until && (!Number.isFinite(Date.parse(payload.active_until)) || Date.parse(payload.active_until) <= Date.parse(payload.active_from))) return sendError(res, 400, 'INVALID_ACTIVE_UNTIL', 'End date must be later than the start date');
-  if (payload.scope === 'site' && !payload.site_id) return sendError(res, 400, 'SITE_REQUIRED', 'Choose a campus for this rule');
-  if (payload.scope === 'vendor_location' && !payload.vendor_location_id) return sendError(res, 400, 'LOCATION_REQUIRED', 'Choose a vendor location for this rule');
-  if ((payload.site_id && !UUID_PATTERN.test(payload.site_id)) || (payload.vendor_location_id && !UUID_PATTERN.test(payload.vendor_location_id))) return sendError(res, 400, 'INVALID_SCOPE_TARGET', 'Choose a valid campus or vendor location');
+  if (payload.scope === 'site' && (!id || !payload.site_id)) return sendError(res, 400, 'SITE_REQUIRED', 'Existing campus fallback rules can only be edited, not created');
+  if (payload.scope === 'vendor_location' && (!id || !payload.vendor_location_id)) return sendError(res, 400, 'LOCATION_REQUIRED', 'Existing location rules can only be edited, not created');
+  if (payload.scope === 'vendor' && !payload.vendor_id) return sendError(res, 400, 'VENDOR_REQUIRED', 'Choose a vendor for this rule');
+  if ((payload.site_id && !UUID_PATTERN.test(payload.site_id)) || (payload.vendor_id && !UUID_PATTERN.test(payload.vendor_id)) || (payload.vendor_location_id && !UUID_PATTERN.test(payload.vendor_location_id))) return sendError(res, 400, 'INVALID_SCOPE_TARGET', 'Choose a valid vendor or legacy scope target');
   if (id && typeof body.expected_updated_at !== 'string') return sendError(res, 400, 'VERSION_REQUIRED', 'Reload the rule before saving this change');
 
   try {
@@ -230,6 +241,8 @@ export async function saveAdminServiceFeeRule(req, res) {
       const message = String(error.message || '');
       if (message.includes('FEE_RULE_CONFLICT')) return sendError(res, 409, 'CONFIGURATION_CONFLICT', 'This rule changed since you opened it. Reload the latest version and review before saving.');
       if (message.includes('FEE_RULE_NOT_FOUND')) return sendError(res, 404, 'RULE_NOT_FOUND', 'This fee rule no longer exists');
+      if (message.includes('FEE_VENDOR_NOT_FOUND')) return sendError(res, 409, 'VENDOR_NOT_FOUND', 'The selected vendor is no longer available');
+      if (message.includes('FEE_SITE_NOT_FOUND') || message.includes('FEE_LOCATION_NOT_FOUND')) return sendError(res, 409, 'SCOPE_TARGET_CHANGED', 'The legacy scope target is no longer available. Reload the configuration and choose another target.');
       if (error.code === '23503') return sendError(res, 409, 'SCOPE_TARGET_CHANGED', 'The selected campus or vendor location is no longer available. Reload the configuration and choose another target.');
       if (message.includes('INVALID_FEE_RULE')) return sendError(res, 400, 'VALIDATION_ERROR', 'The fee rule values are invalid');
       throw error;

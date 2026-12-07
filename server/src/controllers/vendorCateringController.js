@@ -176,14 +176,14 @@ function shapeVendorOrder(corporate, order) {
 async function buildVendorDetail(orderId) {
   const [{ data: corporate, error }, { data: order }, { data: items }, { data: quotes }, { data: delivery }] = await Promise.all([
     db().from('corporate_orders').select(DETAIL_SELECT).eq('order_id', orderId).maybeSingle(),
-    db().from('orders').select('id, order_reference, status, subtotal, service_fee, tax, tax_rate, total, currency').eq('id', orderId).maybeSingle(),
+    db().from('orders').select('id, vendor_id, order_reference, status, subtotal, service_fee, tax, tax_rate, total, currency').eq('id', orderId).maybeSingle(),
     db().from('order_items').select('id, item_name_snapshot, quantity, unit_price_snapshot, line_total').eq('order_id', orderId).order('created_at'),
     db().from('corporate_quotes').select('id, subtotal, service_fee, tax, tax_rate, total, currency, status, valid_until, notes').eq('order_id', orderId).order('created_at', { ascending: false }),
     db().from('corporate_deliveries').select('*').eq('order_id', orderId).maybeSingle(),
   ]);
   if (error) throw error;
   if (!corporate) throw new ApiError(404, 'CORPORATE_ORDER_NOT_FOUND', 'Corporate request not found.');
-  const { rate: currentTaxRate } = await calculateTax(0, { siteId: corporate.site_id });
+  const { rate: currentTaxRate } = await calculateTax(0, { siteId: corporate.site_id, vendorId: order?.vendor_id });
 
   return {
     success: true,
@@ -278,7 +278,7 @@ export async function createVendorQuote(req, res) {
   try {
     const order = await vendorOrder(req, req.params.orderId);
     const quote = validateVendorQuoteInput(req.body || {});
-    const configuredTax = await calculateTax(quote.subtotal, { siteId: order.site_id });
+    const configuredTax = await calculateTax(quote.subtotal, { siteId: order.site_id, vendorId: order.vendor_id });
     quote.tax = configuredTax.tax;
 
     const { data, error } = await db().rpc('create_corporate_quote', {
