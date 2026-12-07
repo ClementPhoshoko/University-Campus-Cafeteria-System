@@ -30,6 +30,7 @@ import {
   saveAdminServiceFeeRule,
   saveAdminTaxRate,
 } from '../controllers/adminConfigurationController.js';
+import { getAdminSalesReport } from '../controllers/adminSalesReportController.js';
 
 const adminRouter = Router();
 
@@ -58,6 +59,7 @@ adminRouter.get('/admin/configuration/cancellations', listAdminCancellationRules
 adminRouter.post('/admin/configuration/cancellations', saveAdminCancellationRule);
 adminRouter.patch('/admin/configuration/cancellations/:vendorLocationId', saveAdminCancellationRule);
 adminRouter.get('/admin/complaints', listAdminComplaints);
+adminRouter.get('/admin/reports/sales', getAdminSalesReport);
 adminRouter.get('/admin/support-agents', listSupportAgents);
 adminRouter.get('/admin/complaints/:caseId', getAdminComplaint);
 adminRouter.patch('/admin/complaints/:caseId', updateAdminComplaint);

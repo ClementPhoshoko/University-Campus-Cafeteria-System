@@ -7569,6 +7569,40 @@ select.admin-input {
   gap: var(--space-5);
 }
 
+.admin-sales-skeleton__chart {
+  display: block;
+  width: 100%;
+  height: 280px;
+  border-radius: var(--radius-md);
+}
+
+.admin-sales-skeleton__rows {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.admin-sales-skeleton__row {
+  width: 100%;
+  height: 28px;
+}
+
+.admin-sales-report__error {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border: 1px solid rgba(217, 74, 74, 0.25);
+  border-radius: var(--radius-lg);
+  background: rgba(217, 74, 74, 0.06);
+  color: var(--color-text-primary);
+}
+
+.admin-sales-report__error p {
+  margin: 0;
+}
+
 .admin-reports__kpis {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));

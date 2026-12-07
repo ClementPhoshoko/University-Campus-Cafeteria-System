@@ -42,12 +42,12 @@ import {
 import Skeleton from '../../components/ui/Skeleton.jsx';
 import SkeletonTable from '../../components/ui/SkeletonTable.jsx';
 import { useAuth } from '../../hooks/useAuth.js';
+import { getAdminSalesReport } from '../../services/adminReportsApi.js';
 import { exportCorporateReport, getCorporateReport } from '../../services/corporateApi.js';
 import { downloadCsvFile } from '../../utils/downloadCsv.js';
 import {
   REPORT_TYPES,
   REPORT_RANGES,
-  SALES_REPORT,
   VENDOR_PERFORMANCE_REPORT,
   DEMAND_REPORT,
   PEAK_REPORT,
@@ -65,6 +65,19 @@ const ICON_MAP = {
 const corporateDateTime = new Intl.DateTimeFormat('en-ZA', {
   day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit',
 });
+const salesDateTime = new Intl.DateTimeFormat('en-ZA', {
+  day: '2-digit', month: 'short', timeZone: 'Africa/Johannesburg',
+});
+
+const PAYMENT_METHOD_LABELS = {
+  bank_card: 'Bank card',
+  digital_wallet: 'Digital wallet',
+  instant_electronic_payment: 'Instant electronic payment',
+  employee_subsidy: 'Employee subsidy',
+  cost_centre: 'Cost centre',
+  corporate_purchasing: 'Corporate purchasing',
+};
+const PAYMENT_METHOD_COLORS = ['#0A8CFF', '#22A559', '#D99A00', '#D94A4A', '#7357D9', '#1C9A9A'];
 
 function formatCorporateWhen(value) {
   if (!value) return 'Date to be confirmed';
@@ -196,16 +209,117 @@ function CorporateReportSkeleton() {
 
 /* ── SALES ── */
 
-function SalesReport() {
-  const { summary, revenueTrend, byPaymentMethod, bySite, byCategory } = SALES_REPORT;
+function SalesReportSkeleton() {
+  return (
+    <div className="admin-report-stack" role="status" aria-label="Loading sales report" aria-busy="true">
+      <section className="admin-reports__kpis" aria-hidden="true">
+        {[0, 1, 2, 3].map((key) => <ReportKpiSkeleton key={key} />)}
+      </section>
+      <div className="admin-order-grid" aria-hidden="true">
+        <div className="admin-order-grid__main">
+          <section className="admin-card">
+            <SectionHeader eyebrow="Performance" title="Net collected and orders" />
+            <Skeleton className="admin-sales-skeleton__chart" />
+          </section>
+        </div>
+        <div className="admin-order-grid__side">
+          {[0, 1].map((section) => (
+            <section className="admin-card" key={section}>
+              <SectionHeader eyebrow={section ? 'Sites' : 'Payments'} title={section ? 'Net collected by site' : 'Captured by method'} />
+              <div className="admin-sales-skeleton__rows">
+                {[0, 1, 2].map((row) => <Skeleton className="admin-sales-skeleton__row" key={row} />)}
+              </div>
+            </section>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function formatSalesDay(value) {
+  return salesDateTime.format(new Date(`${value}T12:00:00Z`));
+}
+
+function SalesReport({ range, token }) {
+  const [report, setReport] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [retry, setRetry] = useState(0);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    setLoading(true);
+    setError('');
+    setReport(null);
+
+    if (!token) {
+      setError('Your session is unavailable. Sign in again to view this report.');
+      setLoading(false);
+      return () => controller.abort();
+    }
+
+    getAdminSalesReport({ token, range, signal: controller.signal })
+      .then((response) => {
+        if (controller.signal.aborted) return;
+        if (!response?.success || !response.report?.summary
+          || !Array.isArray(response.report.dailyTrend)
+          || !Array.isArray(response.report.byPaymentMethod)
+          || !Array.isArray(response.report.bySite)) {
+          throw new Error('The sales report response was incomplete. Please retry.');
+        }
+        setReport(response.report);
+      })
+      .catch((requestError) => {
+        if (!controller.signal.aborted && requestError.name !== 'AbortError') {
+          setError(requestError.message || 'Could not load the sales report.');
+        }
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setLoading(false);
+      });
+
+    return () => controller.abort();
+  }, [range, retry, token]);
+
+  if (loading) return <SalesReportSkeleton />;
+  if (error) {
+    return (
+      <div className="admin-sales-report__error" role="alert">
+        <p>{error}</p>
+        <button type="button" className="admin-action" onClick={() => setRetry((value) => value + 1)}>
+          Retry
+        </button>
+      </div>
+    );
+  }
+  if (!report) {
+    return (
+      <div className="admin-sales-report__error" role="alert">
+        <p>Sales report data is unavailable.</p>
+        <button type="button" className="admin-action" onClick={() => setRetry((value) => value + 1)}>
+          Retry
+        </button>
+      </div>
+    );
+  }
+
+  const { summary, dailyTrend, byPaymentMethod, bySite } = report;
+  const paymentMethods = byPaymentMethod.map((entry, index) => ({
+    ...entry,
+    name: PAYMENT_METHOD_LABELS[entry.method] || entry.method,
+    color: PAYMENT_METHOD_COLORS[index % PAYMENT_METHOD_COLORS.length],
+  }));
+  const hasOrders = summary.orders > 0;
+  const hasPaymentCaptures = summary.captured > 0 && paymentMethods.length > 0;
 
   return (
     <div className="admin-report-stack">
       <section className="admin-reports__kpis" aria-label="Sales summary">
-        <StatTile label="Revenue" value={formatCurrency(summary.revenue)} trend={summary.revenueDelta} tone="blue" />
-        <StatTile label="Orders" value={summary.orders.toLocaleString()} trend={summary.ordersDelta} tone="green" />
-        <StatTile label="Avg basket" value={`R ${summary.avgBasket.toFixed(2)}`} trend={summary.basketDelta} tone="blue" />
-        <StatTile label="New customers" value={summary.newCustomers} trend={summary.customerDelta} tone="amber" />
+        <StatTile label="Net collected" value={formatCurrency(summary.netCollected)} sub="Successful payments less successful refunds" tone="blue" />
+        <StatTile label="Orders placed" value={summary.orders.toLocaleString()} sub={`${summary.paidOrders.toLocaleString()} with successful payment`} tone="green" />
+        <StatTile label="Avg paid order" value={formatCurrency(summary.avgPaidOrder)} sub="Net collected per paid order" tone="blue" />
+        <StatTile label="Refunded" value={formatCurrency(summary.refunded)} sub="Successful refunds against these orders" tone="amber" />
       </section>
 
       <div className="admin-order-grid">
@@ -213,124 +327,110 @@ function SalesReport() {
           <section className="admin-card">
             <SectionHeader
               eyebrow="Performance"
-              title="Revenue & orders · last 8 days"
-              sub="Daily revenue (R) with order count overlay."
-              actions={
-                <span className="admin-card__chip">
-                  {REPORT_RANGES.find((r) => r.id === '7d').label}
-                </span>
-              }
+              title="Net collected & orders placed"
+              sub="Personal orders created in this range; net collected subtracts successful refunds against those orders."
+              actions={<span className="admin-card__chip">{report.range.label}</span>}
             />
-            <div className="admin-card__chart">
-              <ResponsiveContainer width="100%" height={300}>
-                <ComposedChart data={revenueTrend} margin={{ top: 10, right: 16, bottom: 0, left: -10 }}>
-                  <defs>
-                    <linearGradient id="reportRevenueFill" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0%" stopColor="#0A8CFF" stopOpacity={0.4} />
-                      <stop offset="100%" stopColor="#0A8CFF" stopOpacity={0} />
-                    </linearGradient>
-                  </defs>
-                  <CartesianGrid stroke="rgba(10,140,255,0.08)" vertical={false} />
-                  <XAxis dataKey="date" stroke="#98A3AF" fontSize={11} tickLine={false} axisLine={false} />
-                  <YAxis yAxisId="rev" stroke="#98A3AF" fontSize={11} tickLine={false} axisLine={false} />
-                  <YAxis yAxisId="ord" orientation="right" stroke="#98A3AF" fontSize={11} tickLine={false} axisLine={false} />
-                  <Tooltip
-                    contentStyle={{
-                      background: 'rgba(255,255,255,0.96)',
-                      border: '1px solid #E4F2FF',
-                      borderRadius: 8,
-                      fontSize: 12,
-                    }}
-                  />
-                  <Area yAxisId="rev" type="monotone" dataKey="revenue" stroke="#0A8CFF" strokeWidth={2.5} fill="url(#reportRevenueFill)" name="Revenue (R)" />
-                  <Line yAxisId="ord" type="monotone" dataKey="orders" stroke="#22A559" strokeWidth={2} dot={{ r: 3 }} name="Orders" />
-                </ComposedChart>
-              </ResponsiveContainer>
-            </div>
-          </section>
-
-          <section className="admin-card">
-            <SectionHeader
-              eyebrow="Mix"
-              title="Sales by category"
-            />
-            <ul className="admin-report-list">
-              {byCategory.map((cat) => (
-                <li key={cat.name} className="admin-report-row">
-                  <span className="admin-report-row__label">{cat.name}</span>
-                  <div className="admin-report-row__bar">
-                    <span
-                      className="admin-report-row__bar-fill"
-                      style={{ width: `${cat.percent}%` }}
+            {hasOrders ? (
+              <div className="admin-card__chart">
+                <ResponsiveContainer width="100%" height={300}>
+                  <ComposedChart data={dailyTrend} margin={{ top: 10, right: 16, bottom: 0, left: -10 }}>
+                    <defs>
+                      <linearGradient id="reportSalesFill" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stopColor="#0A8CFF" stopOpacity={0.4} />
+                        <stop offset="100%" stopColor="#0A8CFF" stopOpacity={0} />
+                      </linearGradient>
+                    </defs>
+                    <CartesianGrid stroke="rgba(10,140,255,0.08)" vertical={false} />
+                    <XAxis
+                      dataKey="date"
+                      tickFormatter={formatSalesDay}
+                      stroke="#98A3AF"
+                      fontSize={11}
+                      tickLine={false}
+                      axisLine={false}
                     />
-                  </div>
-                  <span className="admin-report-row__value">
-                    <strong>{formatCurrency(cat.revenue)}</strong>
-                    <small>{cat.orders.toLocaleString()} orders · {cat.percent}%</small>
-                  </span>
-                </li>
-              ))}
-            </ul>
+                    <YAxis yAxisId="sales" tickFormatter={formatCurrency} stroke="#98A3AF" fontSize={11} tickLine={false} axisLine={false} />
+                    <YAxis yAxisId="orders" orientation="right" stroke="#98A3AF" fontSize={11} tickLine={false} axisLine={false} />
+                    <Tooltip
+                      labelFormatter={(value) => formatSalesDay(value)}
+                      formatter={(value, name) => [name === 'Net collected' ? formatCurrency(value) : value, name]}
+                      contentStyle={{
+                        background: 'rgba(255,255,255,0.96)',
+                        border: '1px solid #E4F2FF',
+                        borderRadius: 8,
+                        fontSize: 12,
+                      }}
+                    />
+                    <Area yAxisId="sales" type="monotone" dataKey="netCollected" stroke="#0A8CFF" strokeWidth={2.5} fill="url(#reportSalesFill)" name="Net collected" />
+                    <Line yAxisId="orders" type="monotone" dataKey="orders" stroke="#22A559" strokeWidth={2} dot={{ r: 3 }} name="Orders placed" />
+                  </ComposedChart>
+                </ResponsiveContainer>
+              </div>
+            ) : (
+              <div className="admin-empty"><h3>No orders in this range</h3><p>Try a longer date range to view sales activity.</p></div>
+            )}
           </section>
         </div>
 
         <div className="admin-order-grid__side">
           <section className="admin-card">
-            <SectionHeader eyebrow="Payments" title="Method breakdown" />
-            <div className="admin-card__chart admin-card__chart--pie">
-              <ResponsiveContainer width="100%" height={180}>
-                <PieChart>
-                  <Pie
-                    data={byPaymentMethod}
-                    innerRadius={50}
-                    outerRadius={70}
-                    paddingAngle={3}
-                    dataKey="value"
-                  >
-                    {byPaymentMethod.map((entry) => (
-                      <Cell key={entry.name} fill={entry.color} />
-                    ))}
-                  </Pie>
-                  <Tooltip
-                    contentStyle={{
-                      background: 'rgba(255,255,255,0.96)',
-                      border: '1px solid #E4F2FF',
-                      borderRadius: 8,
-                      fontSize: 12,
-                    }}
-                  />
-                </PieChart>
-              </ResponsiveContainer>
-            </div>
-            <ul className="admin-legend">
-              {byPaymentMethod.map((entry) => (
-                <li key={entry.name}>
-                  <span className="admin-legend__dot" style={{ background: entry.color }} />
-                  <span className="admin-legend__label">{entry.name}</span>
-                  <span className="admin-legend__value">{entry.percent}%</span>
-                </li>
-              ))}
-            </ul>
+            <SectionHeader eyebrow="Payments" title="Captured by method" />
+            {hasPaymentCaptures ? (
+              <>
+                <div className="admin-card__chart admin-card__chart--pie">
+                  <ResponsiveContainer width="100%" height={180}>
+                    <PieChart>
+                      <Pie data={paymentMethods} innerRadius={50} outerRadius={70} paddingAngle={3} dataKey="captured">
+                        {paymentMethods.map((entry) => <Cell key={entry.method} fill={entry.color} />)}
+                      </Pie>
+                      <Tooltip
+                        formatter={(value, name) => [formatCurrency(value), name]}
+                        contentStyle={{
+                          background: 'rgba(255,255,255,0.96)',
+                          border: '1px solid #E4F2FF',
+                          borderRadius: 8,
+                          fontSize: 12,
+                        }}
+                      />
+                    </PieChart>
+                  </ResponsiveContainer>
+                </div>
+                <ul className="admin-legend">
+                  {paymentMethods.map((entry) => (
+                    <li key={entry.method}>
+                      <span className="admin-legend__dot" style={{ background: entry.color }} />
+                      <span className="admin-legend__label">{entry.name}</span>
+                      <span className="admin-legend__value">{entry.percent}%</span>
+                    </li>
+                  ))}
+                </ul>
+              </>
+            ) : (
+              <div className="admin-empty"><h3>No payment captures</h3><p>Payment method totals appear when successful payments have a positive captured amount.</p></div>
+            )}
           </section>
 
           <section className="admin-card">
-            <SectionHeader eyebrow="Sites" title="Revenue by site" />
-            <ul className="admin-cp-vendor-list">
-              {bySite.map((s) => (
-                <li key={s.id} className="admin-cp-vendor">
-                  <span className="admin-cp-vendor__logo" style={{ background: 'var(--color-action-secondary)' }}>
-                    <IconReceipt size={16} stroke={1.8} color="var(--color-action-link)" />
-                  </span>
-                  <div className="admin-cp-vendor__body">
-                    <span className="admin-cp-vendor__name">{s.name}</span>
-                    <span className="admin-cp-vendor__cats">{s.orders.toLocaleString()} orders · {s.share}% of total</span>
-                  </div>
-                  <span className="admin-cp-vendor__meta">
-                    <span><strong>{formatCurrency(s.revenue)}</strong></span>
-                  </span>
-                </li>
-              ))}
-            </ul>
+            <SectionHeader eyebrow="Sites" title="Top sites by net collected" />
+            {bySite.length ? (
+              <ul className="admin-cp-vendor-list">
+                {bySite.map((site) => (
+                  <li key={site.id} className="admin-cp-vendor">
+                    <span className="admin-cp-vendor__logo" style={{ background: 'var(--color-action-secondary)' }}>
+                      <IconReceipt size={16} stroke={1.8} color="var(--color-action-link)" />
+                    </span>
+                    <div className="admin-cp-vendor__body">
+                      <span className="admin-cp-vendor__name">{site.name}</span>
+                      <span className="admin-cp-vendor__cats">{site.orders.toLocaleString()} orders · {site.share}% of net collected</span>
+                    </div>
+                    <span className="admin-cp-vendor__meta"><span><strong>{formatCurrency(site.netCollected)}</strong></span></span>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <div className="admin-empty"><h3>No site totals</h3><p>Site totals appear when orders are placed.</p></div>
+            )}
           </section>
         </div>
       </div>
@@ -891,7 +991,7 @@ export default function AdminReportsPage() {
 
   const renderReport = () => {
     switch (tab) {
-      case 'sales': return <SalesReport />;
+      case 'sales': return <SalesReport range={range} token={session?.access_token} />;
       case 'vendors': return <VendorPerformanceReport />;
       case 'demand': return <DemandReport />;
       case 'peak': return <PeakReport />;
@@ -910,11 +1010,11 @@ export default function AdminReportsPage() {
           </p>
         </div>
         <div className="admin-vendors__actions">
-          <button type="button" className="admin-action">
+          <button type="button" className="admin-action" disabled title="Scheduling is not available yet.">
             <IconMail size={13} stroke={2} />
             Schedule email
           </button>
-          <button type="button" className="admin-action">
+          <button type="button" className="admin-action" disabled title="PDF export is not available yet.">
             <IconPrinter size={13} stroke={2} />
             Print PDF
           </button>
@@ -934,7 +1034,9 @@ export default function AdminReportsPage() {
       <p className="admin-reports__export-help" id="admin-report-export-help">
         {tab === 'corporate'
           ? 'Exports the live corporate report and records the export in the audit log. This report is not date-filtered.'
-          : 'CSV export is available only for the live Corporate report; the other report tabs use mock data.'}
+          : tab === 'sales'
+            ? 'Sales data is live; CSV export is not available for this report yet.'
+            : 'CSV export is available only for the live Corporate report; this report tab still uses mock data.'}
       </p>
       {exportError && <p className="admin-reports__export-error" role="alert">{exportError}</p>}
 
@@ -969,6 +1071,7 @@ export default function AdminReportsPage() {
                 <button
                   key={r.id}
                   type="button"
+                  aria-pressed={range === r.id}
                   className={`admin-vendors__chip${range === r.id ? ' admin-vendors__chip--active' : ''}`}
                   onClick={() => setRange(r.id)}
                 >

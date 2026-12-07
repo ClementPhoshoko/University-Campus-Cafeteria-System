@@ -50,6 +50,87 @@ tags:
     description: Reporting and analytics
 
 paths:
+  '/admin/reports/sales':
+    get:
+      tags: [Administration]
+      summary: Read the live Admin Sales report
+      description: Admin-only. Aggregates personal cafeteria orders created in a South African local-date range. Net collected is successful payment captures less successfully processed refunds for those orders. Corporate orders are excluded; only ZAR is currently supported.
+      operationId: getAdminSalesReport
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: range
+          in: query
+          description: The selected range uses Africa/Johannesburg calendar days; its end date is exclusive.
+          schema: { type: string, enum: [7d, 30d, 90d, ytd], default: '30d' }
+      responses:
+        '200':
+          description: Sales summary, daily trend, payment-method mix, and top five sites
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, report]
+                properties:
+                  success: { type: boolean, enum: [true] }
+                  report:
+                    type: object
+                    required: [range, currency, summary, dailyTrend, byPaymentMethod, bySite]
+                    properties:
+                      range:
+                        type: object
+                        required: [key, label, from, to, timezone]
+                        properties:
+                          key: { type: string, enum: [7d, 30d, 90d, ytd] }
+                          label: { type: string }
+                          from: { type: string, format: date }
+                          to: { type: string, format: date, description: Exclusive end date }
+                          timezone: { type: string, example: Africa/Johannesburg }
+                      currency: { type: string, enum: [ZAR] }
+                      summary:
+                        type: object
+                        required: [netCollected, captured, refunded, orders, paidOrders, avgPaidOrder]
+                        properties:
+                          netCollected: { type: number }
+                          captured: { type: number }
+                          refunded: { type: number }
+                          orders: { type: integer }
+                          paidOrders: { type: integer }
+                          avgPaidOrder: { type: number }
+                      dailyTrend:
+                        type: array
+                        items:
+                          type: object
+                          required: [date, netCollected, orders, paidOrders]
+                          properties:
+                            date: { type: string, format: date }
+                            netCollected: { type: number }
+                            orders: { type: integer }
+                            paidOrders: { type: integer }
+                      byPaymentMethod:
+                        type: array
+                        items:
+                          type: object
+                          required: [method, captured, orders, percent]
+                          properties:
+                            method: { type: string }
+                            captured: { type: number }
+                            orders: { type: integer }
+                            percent: { type: number }
+                      bySite:
+                        type: array
+                        items:
+                          type: object
+                          required: [id, name, orders, netCollected, share]
+                          properties:
+                            id: { type: string, format: uuid }
+                            name: { type: string }
+                            orders: { type: integer }
+                            netCollected: { type: number }
+                            share: { type: number }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { description: Unsupported currency or inconsistent payment currency }
   '/admin/configuration/service-fees':
     get:
       tags: [Administration]
