@@ -31,6 +31,7 @@ import {
   saveAdminTaxRate,
 } from '../controllers/adminConfigurationController.js';
 import { getAdminSalesReport } from '../controllers/adminSalesReportController.js';
+import { getAdminVendorPerformanceReport } from '../controllers/adminVendorPerformanceReportController.js';
 
 const adminRouter = Router();
 
@@ -60,6 +61,7 @@ adminRouter.post('/admin/configuration/cancellations', saveAdminCancellationRule
 adminRouter.patch('/admin/configuration/cancellations/:vendorLocationId', saveAdminCancellationRule);
 adminRouter.get('/admin/complaints', listAdminComplaints);
 adminRouter.get('/admin/reports/sales', getAdminSalesReport);
+adminRouter.get('/admin/reports/vendors', getAdminVendorPerformanceReport);
 adminRouter.get('/admin/support-agents', listSupportAgents);
 adminRouter.get('/admin/complaints/:caseId', getAdminComplaint);
 adminRouter.patch('/admin/complaints/:caseId', updateAdminComplaint);

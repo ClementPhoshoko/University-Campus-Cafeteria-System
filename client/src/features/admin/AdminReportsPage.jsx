@@ -41,14 +41,14 @@ import {
 } from 'recharts';
 import Skeleton from '../../components/ui/Skeleton.jsx';
 import SkeletonTable from '../../components/ui/SkeletonTable.jsx';
+import Pagination from '../../components/ui/Pagination.jsx';
 import { useAuth } from '../../hooks/useAuth.js';
-import { getAdminSalesReport } from '../../services/adminReportsApi.js';
+import { getAdminSalesReport, getAdminVendorPerformanceReport } from '../../services/adminReportsApi.js';
 import { exportCorporateReport, getCorporateReport } from '../../services/corporateApi.js';
 import { downloadCsvFile } from '../../utils/downloadCsv.js';
 import {
   REPORT_TYPES,
   REPORT_RANGES,
-  VENDOR_PERFORMANCE_REPORT,
   DEMAND_REPORT,
   PEAK_REPORT,
   formatCurrency,
@@ -440,16 +440,123 @@ function SalesReport({ range, token }) {
 
 /* ── VENDOR PERFORMANCE ── */
 
-function VendorPerformanceReport() {
-  const { summary, rankings, topItems, cancellations } = VENDOR_PERFORMANCE_REPORT;
+function VendorPerformanceSkeleton() {
+  return (
+    <div className="admin-report-stack" role="status" aria-label="Loading vendor performance report" aria-busy="true">
+      <section className="admin-reports__kpis" aria-hidden="true">
+        {[0, 1, 2, 3].map((key) => <ReportKpiSkeleton key={key} />)}
+      </section>
+      <div className="admin-order-grid" aria-hidden="true">
+        <div className="admin-order-grid__main">
+          <section className="admin-card">
+            <SectionHeader eyebrow="Rankings" title="Vendor rankings" />
+            <div className="admin-vendor-performance__table-wrap"><SkeletonTable rows={5} columns={9} /></div>
+          </section>
+        </div>
+        <div className="admin-order-grid__side">
+          <section className="admin-card">
+            <SectionHeader eyebrow="Top items" title="Most ordered item snapshots" />
+            <div className="admin-vendor-performance__loading-list">
+              {[0, 1, 2].map((key) => (
+                <div className="admin-vendor-performance__loading-item" key={key}>
+                  <Skeleton className="admin-vendor-performance__loading-name" />
+                  <Skeleton className="admin-vendor-performance__loading-meta" />
+                </div>
+              ))}
+            </div>
+          </section>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function VendorPerformanceReport({ range, token }) {
+  const [report, setReport] = useState(null);
+  const [pagination, setPagination] = useState({ page: 1, limit: 10, total: 0, totalPages: 0 });
+  const [page, setPage] = useState(1);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [retry, setRetry] = useState(0);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    setLoading(true);
+    setError('');
+    setReport(null);
+
+    if (!token) {
+      setError('Your session is unavailable. Sign in again to view this report.');
+      setLoading(false);
+      return () => controller.abort();
+    }
+
+    getAdminVendorPerformanceReport({ token, range, page, limit: pagination.limit, signal: controller.signal })
+      .then((response) => {
+        if (controller.signal.aborted) return;
+        if (!response?.success || !response.report?.summary
+          || !Array.isArray(response.report.vendors)
+          || !Array.isArray(response.report.topItems)
+          || !Number.isInteger(response.pagination?.total)) {
+          throw new Error('The vendor performance report response was incomplete. Please retry.');
+        }
+        setReport(response.report);
+        setPagination(response.pagination);
+      })
+      .catch((requestError) => {
+        if (!controller.signal.aborted && requestError.name !== 'AbortError') {
+          setError(requestError.message || 'Could not load the vendor performance report.');
+        }
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setLoading(false);
+      });
+
+    return () => controller.abort();
+  }, [range, page, pagination.limit, retry, token]);
+
+  if (loading) return <VendorPerformanceSkeleton />;
+  if (error || !report) {
+    return (
+      <div className="admin-sales-report__error" role="alert">
+        <p>{error || 'Vendor performance report data is unavailable.'}</p>
+        <button type="button" className="admin-action" onClick={() => setRetry((value) => value + 1)}>
+          Retry
+        </button>
+      </div>
+    );
+  }
+
+  const { summary, vendors, topItems } = report;
+  const percent = (value) => `${Number(value || 0).toFixed(1)}%`;
 
   return (
     <div className="admin-report-stack">
       <section className="admin-reports__kpis" aria-label="Vendor performance summary">
-        <StatTile label="Top vendor revenue" value={formatCurrency(summary.topRevenue)} sub="Library Bistro" tone="blue" />
-        <StatTile label="Top vendor orders" value={summary.topOrders} sub="Library Bistro" tone="green" />
-        <StatTile label="Avg prep time" value={summary.avgPrep} sub="across vendors" tone="amber" />
-        <StatTile label="Avg rating" value={summary.avgRating.toFixed(1)} sub="4.5+ across all vendors" tone="blue" />
+        <StatTile
+          label="Orders in scope"
+          value={Number(summary.orders || 0).toLocaleString()}
+          sub={`${Number(summary.vendorCount || 0).toLocaleString()} vendors with orders`}
+          tone="blue"
+        />
+        <StatTile
+          label="Completion rate"
+          value={percent(summary.completionRate)}
+          sub={`${Number(summary.completedOrders || 0).toLocaleString()} of ${Number(summary.orders || 0).toLocaleString()} workflow orders`}
+          tone="green"
+        />
+        <StatTile
+          label="Avg prep time"
+          value={summary.averagePrepMinutes == null ? '—' : `${Number(summary.averagePrepMinutes).toFixed(1)} min`}
+          sub={summary.prepSampleCount ? `Based on ${summary.prepSampleCount.toLocaleString()} valid samples` : 'No valid prep samples'}
+          tone="amber"
+        />
+        <StatTile
+          label="Avg rating"
+          value={summary.averageRating == null ? 'No ratings' : `${Number(summary.averageRating).toFixed(1)} / 5`}
+          sub={`${Number(summary.ratingCount || 0).toLocaleString()} ratings in range`}
+          tone="blue"
+        />
       </section>
 
       <div className="admin-order-grid">
@@ -457,125 +564,87 @@ function VendorPerformanceReport() {
           <section className="admin-card">
             <SectionHeader
               eyebrow="Rankings"
-              title="Vendor rankings"
-              sub="Sorted by revenue. Click a vendor to drill down."
+              title="Vendor rankings by order volume"
+              sub="Personal orders that entered vendor workflow; payment-pending checkouts are excluded. Outcome rates use all scoped orders as the denominator."
             />
-            <table className="admin-table">
-              <thead>
-                <tr>
-                  <th>Rank</th>
-                  <th>Vendor</th>
-                  <th>Orders</th>
-                  <th>Revenue</th>
-                  <th>Rating</th>
-                  <th>Completion %</th>
-                  <th>Avg prep</th>
-                </tr>
-              </thead>
-              <tbody>
-                {rankings.map((v) => (
-                  <tr key={v.name} className="admin-order-row">
-                    <td>
-                      <span className="admin-report-rank">
-                        <span className="admin-report-rank__num">#{v.rank}</span>
-                      </span>
-                    </td>
-                    <td className="admin-vendor-name">{v.name}</td>
-                    <td>{v.orders.toLocaleString()}</td>
-                    <td><strong>{formatCurrency(v.revenue)}</strong></td>
-                    <td>
-                      <span className="admin-vendor-rating">★ {v.avgRating.toFixed(1)}</span>
-                    </td>
-                    <td>
-                      <div className="admin-report-row__bar admin-report-row__bar--mini">
-                        <span
-                          className={`admin-report-row__bar-fill ${v.completionRate >= 95 ? 'admin-report-row__bar-fill--success' : v.completionRate >= 90 ? 'admin-report-row__bar-fill--warning' : 'admin-report-row__bar-fill--error'}`}
-                          style={{ width: `${v.completionRate}%` }}
-                        />
-                      </div>
-                      <small>{v.completionRate}%</small>
-                    </td>
-                    <td>{v.avgPrepMins} min</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </section>
-
-          <section className="admin-card">
-            <SectionHeader eyebrow="Cancellations" title="Cancellations & refunds by vendor" />
-            <table className="admin-table">
-              <thead>
-                <tr>
-                  <th>Vendor</th>
-                  <th>Cancellations</th>
-                  <th>Refunds</th>
-                  <th>Revenue lost</th>
-                </tr>
-              </thead>
-              <tbody>
-                {cancellations.map((c) => (
-                  <tr key={c.vendor} className="admin-order-row">
-                    <td className="admin-vendor-name">{c.vendor}</td>
-                    <td>{c.cancellations}</td>
-                    <td>{c.refunds}</td>
-                    <td>
-                      <span className="admin-report-row__lost">
-                        <IconAlertTriangle size={13} stroke={2} />
-                        {formatCurrency(c.revenueLost)}
-                      </span>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+            {vendors.length ? (
+              <>
+                <div className="admin-table-wrap admin-vendor-performance__table-wrap">
+                  <table className="admin-table">
+                    <thead>
+                      <tr>
+                        <th>Rank</th>
+                        <th>Vendor</th>
+                        <th>Orders</th>
+                        <th>Completed</th>
+                        <th>Cancelled</th>
+                        <th>Rejected</th>
+                        <th>Refunded orders</th>
+                        <th>Avg prep</th>
+                        <th>Rating</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {vendors.map((vendor) => (
+                        <tr key={vendor.id} className="admin-order-row">
+                          <td><span className="admin-report-rank"><span className="admin-report-rank__num">#{vendor.rank}</span></span></td>
+                          <td className="admin-vendor-name">{vendor.name}</td>
+                          <td>{Number(vendor.orders || 0).toLocaleString()}</td>
+                          <td><strong>{Number(vendor.completedOrders || 0).toLocaleString()}</strong><small>{percent(vendor.completionRate)}</small></td>
+                          <td>{Number(vendor.cancelledOrders || 0).toLocaleString()}<small>{percent(vendor.cancellationRate)}</small></td>
+                          <td>{Number(vendor.rejectedOrders || 0).toLocaleString()}<small>{percent(vendor.rejectionRate)}</small></td>
+                          <td>{Number(vendor.refundedOrders || 0).toLocaleString()}</td>
+                          <td>
+                            {vendor.averagePrepMinutes == null
+                              ? '—'
+                              : <><strong>{Number(vendor.averagePrepMinutes).toFixed(1)} min</strong><small>{Number(vendor.prepSampleCount || 0).toLocaleString()} samples</small></>}
+                          </td>
+                          <td>
+                            {vendor.averageRating == null
+                              ? 'No ratings'
+                              : <><span className="admin-vendor-rating">★ {Number(vendor.averageRating).toFixed(1)}</span><small>{Number(vendor.ratingCount || 0).toLocaleString()} ratings</small></>}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+                <Pagination
+                  currentPage={pagination.page || page}
+                  totalPages={pagination.totalPages || 1}
+                  totalItems={pagination.total}
+                  itemsPerPage={pagination.limit}
+                  label="vendors"
+                  onPageChange={setPage}
+                />
+              </>
+            ) : (
+              <div className="admin-empty"><h3>No vendor orders in this range</h3><p>Personal orders appear here after they enter vendor workflow.</p></div>
+            )}
           </section>
         </div>
 
         <div className="admin-order-grid__side">
           <section className="admin-card">
-            <SectionHeader eyebrow="Top items" title="Best sellers" />
-            <ul className="admin-cp-vendor-list">
-              {topItems.map((item) => (
-                <li key={item.name} className="admin-cp-vendor">
-                  <span className="admin-cp-vendor__logo" style={{ background: 'var(--color-action-secondary)' }}>
-                    <IconLeaf size={16} stroke={1.8} color="var(--color-action-link)" />
-                  </span>
-                  <div className="admin-cp-vendor__body">
-                    <span className="admin-cp-vendor__name">{item.name}</span>
-                    <span className="admin-cp-vendor__cats">{item.vendor} · {item.orders} orders</span>
-                  </div>
-                  <span className="admin-cp-vendor__meta">
-                    <span><strong>{formatCurrency(item.revenue)}</strong></span>
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </section>
-
-          <section className="admin-card">
-            <SectionHeader eyebrow="Visualisation" title="Vendor revenue" />
-            <div className="admin-card__chart">
-              <ResponsiveContainer width="100%" height={210}>
-                <BarChart
-                  data={rankings.map((r) => ({ name: r.name.split(' ')[0], revenue: r.revenue }))}
-                  margin={{ top: 8, right: 16, bottom: 0, left: -10 }}
-                >
-                  <CartesianGrid stroke="rgba(10,140,255,0.08)" vertical={false} />
-                  <XAxis dataKey="name" stroke="#98A3AF" fontSize={10} tickLine={false} axisLine={false} />
-                  <YAxis stroke="#98A3AF" fontSize={11} tickLine={false} axisLine={false} />
-                  <Tooltip
-                    contentStyle={{
-                      background: 'rgba(255,255,255,0.96)',
-                      border: '1px solid #E4F2FF',
-                      borderRadius: 8,
-                      fontSize: 12,
-                    }}
-                  />
-                  <Bar dataKey="revenue" fill="#0A8CFF" radius={[6, 6, 0, 0]} />
-                </BarChart>
-              </ResponsiveContainer>
-            </div>
+            <SectionHeader eyebrow="Top items" title="Most ordered item snapshots" sub="Units and order counts from items saved with orders in this range." />
+            {topItems.length ? (
+              <ul className="admin-cp-vendor-list">
+                {topItems.map((item) => (
+                  <li key={`${item.vendor}-${item.name}`} className="admin-cp-vendor">
+                    <span className="admin-cp-vendor__logo" style={{ background: 'var(--color-action-secondary)' }}>
+                      <IconLeaf size={16} stroke={1.8} color="var(--color-action-link)" />
+                    </span>
+                    <div className="admin-cp-vendor__body">
+                      <span className="admin-cp-vendor__name">{item.name}</span>
+                      <span className="admin-cp-vendor__cats">{item.vendor} · {Number(item.orders || 0).toLocaleString()} orders</span>
+                    </div>
+                    <span className="admin-cp-vendor__meta"><strong>{Number(item.units || 0).toLocaleString()} units</strong></span>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <div className="admin-empty"><h3>No item orders in this range</h3><p>Item snapshots appear when vendor-workflow orders contain items.</p></div>
+            )}
           </section>
         </div>
       </div>
@@ -992,7 +1061,7 @@ export default function AdminReportsPage() {
   const renderReport = () => {
     switch (tab) {
       case 'sales': return <SalesReport range={range} token={session?.access_token} />;
-      case 'vendors': return <VendorPerformanceReport />;
+      case 'vendors': return <VendorPerformanceReport key={range} range={range} token={session?.access_token} />;
       case 'demand': return <DemandReport />;
       case 'peak': return <PeakReport />;
       case 'corporate': return <CorporateReport />;
@@ -1036,7 +1105,9 @@ export default function AdminReportsPage() {
           ? 'Exports the live corporate report and records the export in the audit log. This report is not date-filtered.'
           : tab === 'sales'
             ? 'Sales data is live; CSV export is not available for this report yet.'
-            : 'CSV export is available only for the live Corporate report; this report tab still uses mock data.'}
+            : tab === 'vendors'
+              ? 'Vendor performance data is live; CSV export is not available for this report yet.'
+              : 'CSV export is available only for the live Corporate report; this report tab still uses mock data.'}
       </p>
       {exportError && <p className="admin-reports__export-error" role="alert">{exportError}</p>}
 

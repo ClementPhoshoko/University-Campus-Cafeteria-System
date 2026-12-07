@@ -8,3 +8,18 @@ export function getAdminSalesReport({ token, range = '30d', signal } = {}) {
     cache: 'no-store',
   });
 }
+
+export function getAdminVendorPerformanceReport({
+  token,
+  range = '30d',
+  page = 1,
+  limit = 10,
+  signal,
+} = {}) {
+  return apiRequest('/admin/reports/vendors', {
+    token,
+    signal,
+    query: { range, page, limit },
+    cache: 'no-store',
+  });
+}

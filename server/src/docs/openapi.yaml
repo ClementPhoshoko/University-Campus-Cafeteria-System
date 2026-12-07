@@ -50,6 +50,70 @@ tags:
     description: Reporting and analytics
 
 paths:
+  '/admin/reports/vendors':
+    get:
+      tags: [Administration]
+      summary: Read the live Admin Vendor Performance report
+      description: Admin-only operational report for personal orders created in an Africa/Johannesburg date range that entered vendor workflow; payment-pending checkouts and Corporate orders are excluded. Outcome rates use all scoped orders as the denominator. Prep duration uses status-history transitions from preparing to ready_for_collection. Revenue is not reported.
+      operationId: getAdminVendorPerformanceReport
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: range
+          in: query
+          description: The selected range uses Africa/Johannesburg calendar days; its end date is exclusive.
+          schema: { type: string, enum: [7d, 30d, 90d, ytd], default: '30d' }
+        - name: page
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 100000, default: 1 }
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 50, default: 10 }
+      responses:
+        '200':
+          description: Vendor summary, a paginated order-volume ranking, and top item snapshots
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, report, pagination]
+                properties:
+                  success: { type: boolean, enum: [true] }
+                  report:
+                    type: object
+                    required: [range, summary, vendors, topItems, totalVendors]
+                    properties:
+                      range:
+                        type: object
+                        required: [key, label, from, to, timezone]
+                        properties:
+                          key: { type: string, enum: [7d, 30d, 90d, ytd] }
+                          label: { type: string }
+                          from: { type: string, format: date }
+                          to: { type: string, format: date, description: Exclusive end date }
+                          timezone: { type: string, example: Africa/Johannesburg }
+                      summary:
+                        type: object
+                        description: Overall counts and weighted rating/prep averages; averages are null when no samples exist.
+                      vendors:
+                        type: array
+                        description: Current page of vendors ranked by scoped order count, then name and ID.
+                        items: { type: object }
+                      topItems:
+                        type: array
+                        description: Up to five item-name snapshots ranked by ordered units.
+                        items: { type: object }
+                      totalVendors: { type: integer }
+                  pagination:
+                    type: object
+                    required: [page, limit, total, totalPages]
+                    properties:
+                      page: { type: integer }
+                      limit: { type: integer }
+                      total: { type: integer }
+                      totalPages: { type: integer }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
   '/admin/reports/sales':
     get:
       tags: [Administration]

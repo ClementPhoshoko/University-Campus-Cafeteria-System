@@ -7603,6 +7603,42 @@ select.admin-input {
   margin: 0;
 }
 
+.admin-vendor-performance__table-wrap {
+  min-width: 0;
+  overflow-x: auto;
+}
+
+.admin-vendor-performance__table-wrap .admin-table {
+  min-width: 1040px;
+}
+
+.admin-vendor-performance__table-wrap .admin-table td small {
+  display: block;
+  margin-top: 3px;
+  color: var(--color-text-secondary);
+  font-size: 11px;
+}
+
+.admin-vendor-performance__loading-list {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.admin-vendor-performance__loading-item {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.admin-vendor-performance__loading-name {
+  width: 72%;
+  height: 13px;
+}
+
+.admin-vendor-performance__loading-meta {
+  width: 48%;
+  height: 10px;
+}
+
 .admin-reports__kpis {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));

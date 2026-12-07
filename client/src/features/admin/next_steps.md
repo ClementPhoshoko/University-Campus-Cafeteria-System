@@ -51,6 +51,7 @@ Do not preserve a chart, KPI, tip, or action simply because it is already in the
 
 - [x] Add an Admin-only Sales route/controller and server-side range validation.
 - [x] Add an Africa/Johannesburg Sales range resolver with exclusive end boundaries and tests.
+- [x] Extract the range resolver for reuse by Admin reports without changing Sales range behavior.
 - [x] Build a service-role-only Sales aggregation RPC that returns report aggregates without exposing order/customer rows.
 - [x] Add range and successful-refund lookup indexes for the Sales aggregation.
 - [x] Add route-boundary, range, error, and migration contract tests for Sales.
@@ -66,12 +67,14 @@ Do not preserve a chart, KPI, tip, or action simply because it is already in the
 
 ### 4. Connect Vendor Performance
 
-- [ ] Implement vendor rankings with order counts and clearly defined completion/cancellation/rejection rates.
-- [ ] Use ratings with their rating count, and show "No ratings" rather than a synthetic score.
-- [ ] Calculate prep duration from the approved status-history timestamps; exclude invalid or incomplete intervals and disclose the sample count.
-- [ ] Add vendor/date/site filters and server-side pagination for the ranking and any cancellation/refund detail table.
-- [ ] Keep revenue ranking hidden until its financial definition and data source are verified. Do not reuse the auditor report as its data source.
-- [ ] Remove the hard-coded best-seller values and cancellation "revenue lost" unless their definitions and refund linkage are verified.
+- [x] Implement an Admin-only vendor ranking endpoint with order counts and defined completion/cancellation/rejection rates.
+- [x] Use ratings with their rating count, and show "No ratings" rather than a synthetic score.
+- [x] Calculate prep duration from `preparing` to `ready_for_collection` status history; exclude invalid/incomplete intervals and disclose sample counts.
+- [x] Add stable server-side pagination for vendor rankings.
+- [x] Keep revenue ranking hidden; do not reuse the Auditor report as the Admin data source.
+- [x] Remove fabricated best-seller values and cancellation "revenue lost"; show successful-refund order counts and item-name snapshots instead.
+- [ ] Apply migration 052 and verify authorization, known records, pagination boundaries, and query latency using `ADMIN_VENDOR_PERFORMANCE_REPORT_VERIFICATION.md`.
+- [ ] Add vendor/site filters if product needs scoped comparisons; current report keeps the existing global date-range UX.
 
 ### 5. Connect Peak Times
 
