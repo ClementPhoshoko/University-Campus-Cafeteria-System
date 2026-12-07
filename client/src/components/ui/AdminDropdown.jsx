@@ -30,6 +30,7 @@ export default function AdminDropdown({
   error = null,
   multiSelect = false,
   id,
+  required = false,
 }) {
   const [isOpen, setIsOpen] = useState(false);
   const [highlightedIndex, setHighlightedIndex] = useState(-1);
@@ -174,7 +175,7 @@ export default function AdminDropdown({
 
   return (
     <div className={`admin-dropdown${error ? ' admin-dropdown--error' : ''}${disabled ? ' admin-dropdown--disabled' : ''}`}>
-      {label && <label className="admin-dropdown__label" htmlFor={id}>{label}</label>}
+      {label && <label className="admin-dropdown__label" htmlFor={id}>{label}{required && <i aria-hidden="true"> *</i>}</label>}
       <div className="admin-dropdown__wrapper" ref={triggerRef}>
         <button
           type="button"
@@ -185,6 +186,8 @@ export default function AdminDropdown({
           disabled={disabled}
           aria-haspopup="listbox"
           aria-expanded={isOpen}
+          aria-required={required || undefined}
+          aria-invalid={Boolean(error) || undefined}
         >
           <span className={`admin-dropdown__value${isPlaceholder ? ' admin-dropdown__value--placeholder' : ''}`}>
             {loading ? (

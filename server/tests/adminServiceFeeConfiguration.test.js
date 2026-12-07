@@ -60,6 +60,7 @@ test('service-fee persistence migration versions writes and commits audit data i
 
 test('settings UI uses persisted configuration and exposes working tabs only for implemented settings', async () => {
   const page = await readFile(new URL('../../client/src/features/admin/AdminSettingsPage.jsx', import.meta.url), 'utf8');
+  const styles = await readFile(new URL('../../client/src/features/admin/admin.css', import.meta.url), 'utf8');
   assert.match(page, /listAdminServiceFeeRules/);
   assert.match(page, /createAdminServiceFeeRule/);
   assert.match(page, /IconBolt.*from '@tabler\/icons-react'/);
@@ -71,4 +72,8 @@ test('settings UI uses persisted configuration and exposes working tabs only for
   assert.doesNotMatch(page, /coming soon|coming later|\bSoon\b/i);
   assert.match(page, /higher priority wins/);
   assert.doesNotMatch(page, /adminMockData/);
+  assert.match(page, /import AdminDropdown/);
+  assert.doesNotMatch(page, /<select\b/i);
+  assert.match(styles, /admin-config-table-wrap::-webkit-scrollbar/);
+  assert.match(styles, /config-modal__panel::-webkit-scrollbar/);
 });
