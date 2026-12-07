@@ -1,4 +1,4 @@
-import { Children, isValidElement, useCallback, useEffect, useId, useMemo, useState } from 'react';
+import { Children, isValidElement, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { IconAdjustments, IconAlertCircle, IconBan, IconBell, IconBolt, IconBuilding, IconCheck, IconClock, IconHistory, IconPercentage, IconPlus, IconRefresh, IconShieldCheck, IconX } from '@tabler/icons-react';
 import { useAuth } from '../../hooks/useAuth.js';
 import AdminDropdown from '../../components/ui/AdminDropdown.jsx';
@@ -277,9 +277,11 @@ export default function AdminSettingsPage() {
   const { session } = useAuth();
   const [tab, setTab] = useState('fees');
   const [data, setData] = useState({ rules: [], taxRates: [], templates: [], sites: [], vendors: [], vendorLocations: [], cancellationLocations: [] });
-  const [logs, setLogs] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState('');
+  const [logsByTab, setLogsByTab] = useState({});
+  const [loadingTabs, setLoadingTabs] = useState({ fees: true });
+  const [loadErrors, setLoadErrors] = useState({});
+  const loadedTabs = useRef(new Set());
+  const inFlightTabs = useRef(new Map());
   const [query, setQuery] = useState('');
   const [notificationQuery, setNotificationQuery] = useState('');
   const [scope, setScope] = useState('all');
@@ -290,27 +292,71 @@ export default function AdminSettingsPage() {
   const [editingCancellation, setEditingCancellation] = useState(undefined);
   const [saveNotice, setSaveNotice] = useState('');
 
-  const load = useCallback(async () => {
-    if (!session?.access_token) return;
-    setLoading(true); setLoadError('');
-    try {
-      const [configuration, taxConfiguration, cancellationConfig, notificationConfig, feeAudit, taxAudit, cancellationAudit, notificationAudit] = await Promise.all([
-        listAdminServiceFeeRules(session.access_token),
-        listAdminTaxRates(session.access_token),
-        listAdminCancellationRules(session.access_token),
-        listAdminNotificationTemplates(session.access_token),
-        listAuditLogs(session.access_token, { page: 1, limit: 8, table_name: 'public.fee_rules' }),
-        listAuditLogs(session.access_token, { page: 1, limit: 8, table_name: 'public.tax_rates' }),
-        listAuditLogs(session.access_token, { page: 1, limit: 8, table_name: 'public.cancellation_rules' }),
-        listAuditLogs(session.access_token, { page: 1, limit: 8, table_name: 'public.notification_templates' }),
-      ]);
-      setData({ rules: configuration.rules || [], taxRates: taxConfiguration.rates || [], templates: notificationConfig.templates || [], sites: configuration.sites || [], vendors: configuration.vendors || taxConfiguration.vendors || [], vendorLocations: configuration.vendorLocations || [], cancellationLocations: cancellationConfig.locations || [] });
-      setLogs([...(feeAudit.logs || []), ...(taxAudit.logs || []), ...(cancellationAudit.logs || []), ...(notificationAudit.logs || [])].sort((a, b) => new Date(b.created_at) - new Date(a.created_at)).slice(0, 16));
-    } catch (error) {
-      setLoadError(error.message || 'Could not load configuration.');
-    } finally { setLoading(false); }
+  const loadTab = useCallback((tabId, force = false) => {
+    const token = session?.access_token;
+    if (!token) return Promise.resolve();
+    if (!force && loadedTabs.current.has(tabId)) return Promise.resolve();
+    if (inFlightTabs.current.has(tabId)) return inFlightTabs.current.get(tabId);
+
+    setLoadingTabs((current) => ({ ...current, [tabId]: true }));
+    setLoadErrors((current) => ({ ...current, [tabId]: '' }));
+    const request = (async () => {
+      try {
+        let configuration;
+        let audit;
+        switch (tabId) {
+          case 'fees':
+            [configuration, audit] = await Promise.all([
+              listAdminServiceFeeRules(token),
+              listAuditLogs(token, { page: 1, limit: 8, table_name: 'public.fee_rules' }),
+            ]);
+            setData((current) => ({ ...current, rules: configuration.rules || [], sites: configuration.sites || [], vendors: configuration.vendors || [], vendorLocations: configuration.vendorLocations || [] }));
+            break;
+          case 'tax': {
+            const [taxConfiguration, taxAudit] = await Promise.all([
+              listAdminTaxRates(token),
+              listAuditLogs(token, { page: 1, limit: 8, table_name: 'public.tax_rates' }),
+            ]);
+            audit = taxAudit;
+            setData((current) => ({ ...current, taxRates: taxConfiguration.rates || [], sites: taxConfiguration.sites || [], vendors: taxConfiguration.vendors || [] }));
+            break;
+          }
+          case 'cancellations': {
+            const [cancellationConfig, cancellationAudit] = await Promise.all([
+              listAdminCancellationRules(token),
+              listAuditLogs(token, { page: 1, limit: 8, table_name: 'public.cancellation_rules' }),
+            ]);
+            audit = cancellationAudit;
+            setData((current) => ({ ...current, cancellationLocations: cancellationConfig.locations || [] }));
+            break;
+          }
+          case 'notifications': {
+            const [notificationConfig, notificationAudit] = await Promise.all([
+              listAdminNotificationTemplates(token),
+              listAuditLogs(token, { page: 1, limit: 8, table_name: 'public.notification_templates' }),
+            ]);
+            audit = notificationAudit;
+            setData((current) => ({ ...current, templates: notificationConfig.templates || [] }));
+            break;
+          }
+          default:
+            throw new Error(`Unknown configuration tab: ${tabId}`);
+        }
+        setLogsByTab((current) => ({ ...current, [tabId]: audit.logs || [] }));
+        loadedTabs.current.add(tabId);
+      } catch (error) {
+        setLoadErrors((current) => ({ ...current, [tabId]: error.message || 'Could not load configuration.' }));
+      } finally {
+        setLoadingTabs((current) => ({ ...current, [tabId]: false }));
+        inFlightTabs.current.delete(tabId);
+      }
+    })();
+    inFlightTabs.current.set(tabId, request);
+    return request;
   }, [session?.access_token]);
-  useEffect(() => { load(); }, [load]);
+
+  useEffect(() => { loadTab(tab); }, [loadTab, tab]);
+  const load = useCallback(() => loadTab(tab, true), [loadTab, tab]);
 
   const filtered = useMemo(() => data.rules.filter((rule) => {
     const target = rule.scope === 'platform' ? 'all vendors' : rule.scope === 'vendor' ? data.vendors.find((item) => item.id === rule.vendor_id)?.name : rule.scope === 'site' ? data.sites.find((item) => item.id === rule.site_id)?.name : data.vendorLocations.find((item) => item.id === rule.vendor_location_id)?.name;
@@ -318,8 +364,9 @@ export default function AdminSettingsPage() {
     return matchesSearch && (scope === 'all' || rule.scope === scope) && (status === 'all' || String(rule.is_active) === status);
   }), [data, query, scope, status]);
   const activeCount = data.rules.filter((rule) => rule.is_active).length;
-  const selectedAuditTable = tab === 'cancellations' ? 'public.cancellation_rules' : tab === 'tax' ? 'public.tax_rates' : tab === 'notifications' ? 'public.notification_templates' : 'public.fee_rules';
-  const selectedLogs = logs.filter((entry) => entry.table_name === selectedAuditTable);
+  const loadError = loadErrors[tab] || '';
+  const loading = Boolean(loadingTabs[tab]) || (!loadedTabs.current.has(tab) && !loadError);
+  const selectedLogs = logsByTab[tab] || [];
   const sectionLabel = tab === 'cancellations' ? 'cancellation' : tab === 'tax' ? 'tax' : tab === 'notifications' ? 'notification' : 'fee';
   const filteredTemplates = data.templates.filter((template) => `${template.event_key} ${template.category} ${template.title_template} ${template.body_template}`.toLowerCase().includes(notificationQuery.toLowerCase()));
   const currentRule = (rule) => setEditing(rule || null);
@@ -329,11 +376,12 @@ export default function AdminSettingsPage() {
     event.preventDefault();
     const next = SECTIONS[(index + direction + SECTIONS.length) % SECTIONS.length];
     setTab(next.id);
+    loadTab(next.id);
     requestAnimationFrame(() => document.getElementById(`admin-config-tab-${next.id}`)?.focus());
   };
 
   return <main className="admin-config-page">
-    <header className="admin-config-heading"><div><span className="admin-config-heading__eyebrow">Admin workspace · Configuration</span><h1>Platform settings</h1><p>Manage settings that are connected to live platform behavior. Each change is validated and audit logged.</p></div><div className={`admin-config-heading__status${loadError ? ' has-error' : ''}`}><span className="admin-config-live-dot" />{loading ? <><span className="sr-only">Checking connection</span><Skeleton className="admin-config-status-skeleton" /></> : loadError ? 'Setup required' : 'Fees, tax, cancellations & notifications connected'}</div></header>
+    <header className="admin-config-heading"><div><span className="admin-config-heading__eyebrow">Admin workspace · Configuration</span><h1>Platform settings</h1><p>Manage settings that are connected to live platform behavior. Each change is validated and audit logged.</p></div><div className={`admin-config-heading__status${loadError ? ' has-error' : ''}`}><span className="admin-config-live-dot" />{loading ? <><span className="sr-only">Checking connection</span><Skeleton className="admin-config-status-skeleton" /></> : loadError ? 'Setup required' : 'Active configuration connected'}</div></header>
     <nav className="admin-config-tabs" aria-label="Configuration sections"><div role="tablist" aria-label="Configuration categories">{SECTIONS.map(({ id, label, icon: Icon }, index) => <button key={id} id={`admin-config-tab-${id}`} type="button" role="tab" aria-selected={tab === id} aria-controls="admin-config-panel" tabIndex={tab === id ? 0 : -1} className={`admin-config-tab${tab === id ? ' is-active' : ''}`} onClick={() => setTab(id)} onKeyDown={(event) => handleTabKeyDown(event, index)}><Icon size={17} /><span>{label}</span></button>)}</div></nav>
     <aside className="admin-config-note"><IconShieldCheck size={16} /><p><strong>Configuration changes are controlled and auditable.</strong> Only connected settings are editable. Each saved change requires a reason and records before-and-after values.</p></aside>
     {saveNotice && <div className="admin-config-success" role="status"><IconCheck size={16} />{saveNotice}<button type="button" onClick={() => setSaveNotice('')} aria-label="Dismiss message"><IconX size={15} /></button></div>}

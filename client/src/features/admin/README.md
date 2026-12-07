@@ -42,3 +42,5 @@ Migration 050 adds vendor scope to fee and tax rules and updates checkout, corpo
 ## UI conventions
 
 Settings dropdowns use the shared `AdminDropdown` component so option menus, keyboard interaction, focus state, and option-list scrollbars match other admin pages. Settings tables and modal panels use the thin themed scrollbar styles in `admin.css`.
+
+Each Settings tab loads its own configuration and matching audit log when first opened. Successful tab data is cached while the page remains mounted; refreshing or saving a setting reloads only the active tab.
