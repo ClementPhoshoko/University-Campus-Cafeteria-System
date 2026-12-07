@@ -15,11 +15,12 @@
 
 ## Data definition checks
 
-- Only personal orders created in the range and beyond `payment_pending` count; Corporate and payment-pending checkouts do not.
+- Only personal orders created in the range with a submitted or later workflow transition count; Corporate orders and checkouts cancelled before submission do not.
+- Cancellation and rejection counts use their status-history transitions so a later refund status cannot erase the original outcome.
 - Completed orders include retained `collected_at`/`completed_at` evidence as well as current `collected`/`completed` status.
 - Completion, cancellation, and rejection rates use all scoped vendor-workflow orders as the denominator.
 - Prep averages use only positive intervals from the first `preparing` history event to a subsequent `ready_for_collection` event. Confirm the sample count and average against representative status-history rows.
-- Average rating is calculated from `ratings.overall_rating`; null values indicate no rating samples, not a zero score.
+- Average rating is calculated from `ratings.overall_rating` for the scoped order cohort (not by rating creation date); null values indicate no rating samples, not a zero score.
 - Refunded order counts include distinct scoped orders with at least one succeeded refund. No refund amount or estimated revenue loss is presented.
 - Top items aggregate `order_items.item_name_snapshot` and quantity; no historical category or item revenue is inferred.
 

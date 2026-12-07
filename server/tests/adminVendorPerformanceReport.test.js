@@ -45,6 +45,9 @@ test('vendor report SQL uses scoped operational data and service-role execution 
 
   assert.match(migration, /order_type = 'personal'/);
   assert.match(migration, /status <> 'payment_pending'/);
+  assert.match(migration, /entered\.new_status in \([\s\S]*?'submitted'::public\.order_status/);
+  assert.match(migration, /bool_or\(history\.new_status = 'cancelled'::public\.order_status\)/);
+  assert.match(migration, /bool_or\(history\.new_status = 'rejected'::public\.order_status\)/);
   assert.match(migration, /p_from_date::timestamp at time zone 'Africa\/Johannesburg'/i);
   assert.match(migration, /'preparing'::public\.order_status/);
   assert.match(migration, /'ready_for_collection'::public\.order_status/);
@@ -83,7 +86,7 @@ test('vendor performance failures return explicit range and pagination errors', 
 
 test('OpenAPI documents operational vendor performance separately from Sales and Corporate', async () => {
   const openapi = await readFile(new URL('../src/docs/openapi.yaml', import.meta.url), 'utf8');
-  assert.match(openapi, /'\/admin\/reports\/vendors':[\s\S]*?Admin-only operational report[\s\S]*?payment-pending checkouts and Corporate orders are excluded/i);
+  assert.match(openapi, /'\/admin\/reports\/vendors':[\s\S]*?Admin-only operational report[\s\S]*?checkouts cancelled before submission are excluded/i);
   assert.match(openapi, /'\/admin\/reports\/sales':/);
   assert.match(openapi, /'\/corporate\/report':/);
 });

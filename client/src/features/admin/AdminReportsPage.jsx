@@ -536,7 +536,7 @@ function VendorPerformanceReport({ range, token }) {
         <StatTile
           label="Orders in scope"
           value={Number(summary.orders || 0).toLocaleString()}
-          sub={`${Number(summary.vendorCount || 0).toLocaleString()} vendors with orders`}
+          sub={`${Number(summary.vendorCount || 0).toLocaleString()} vendors · top by volume: ${summary.topVendor?.name || '—'}`}
           tone="blue"
         />
         <StatTile
@@ -554,7 +554,7 @@ function VendorPerformanceReport({ range, token }) {
         <StatTile
           label="Avg rating"
           value={summary.averageRating == null ? 'No ratings' : `${Number(summary.averageRating).toFixed(1)} / 5`}
-          sub={`${Number(summary.ratingCount || 0).toLocaleString()} ratings in range`}
+          sub={`${Number(summary.ratingCount || 0).toLocaleString()} ratings on scoped orders`}
           tone="blue"
         />
       </section>
@@ -579,7 +579,7 @@ function VendorPerformanceReport({ range, token }) {
                         <th>Completed</th>
                         <th>Cancelled</th>
                         <th>Rejected</th>
-                        <th>Refunded orders</th>
+                        <th>Orders with successful refunds</th>
                         <th>Avg prep</th>
                         <th>Rating</th>
                       </tr>
@@ -626,7 +626,7 @@ function VendorPerformanceReport({ range, token }) {
 
         <div className="admin-order-grid__side">
           <section className="admin-card">
-            <SectionHeader eyebrow="Top items" title="Most ordered item snapshots" sub="Units and order counts from items saved with orders in this range." />
+            <SectionHeader eyebrow="Top items" title="Most ordered item snapshots" sub="Order-item units across submitted orders, including orders later cancelled or rejected." />
             {topItems.length ? (
               <ul className="admin-cp-vendor-list">
                 {topItems.map((item) => (

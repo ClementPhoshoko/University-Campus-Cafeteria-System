@@ -54,7 +54,7 @@ paths:
     get:
       tags: [Administration]
       summary: Read the live Admin Vendor Performance report
-      description: Admin-only operational report for personal orders created in an Africa/Johannesburg date range that entered vendor workflow; payment-pending checkouts and Corporate orders are excluded. Outcome rates use all scoped orders as the denominator. Prep duration uses status-history transitions from preparing to ready_for_collection. Revenue is not reported.
+      description: Admin-only operational report for personal orders created in an Africa/Johannesburg date range with a submitted or later vendor-workflow transition; Corporate orders and checkouts cancelled before submission are excluded. Outcome rates use all scoped orders as the denominator and cancellation/rejection outcomes are derived from status history. Prep duration uses status-history transitions from preparing to ready_for_collection. Revenue is not reported.
       operationId: getAdminVendorPerformanceReport
       security: [{ bearerAuth: [] }]
       parameters:

@@ -48,6 +48,33 @@ begin
       and o.status <> 'payment_pending'::public.order_status
       and o.created_at >= v_from
       and o.created_at < v_to
+      and exists (
+        select 1
+        from public.order_status_history entered
+        where entered.order_id = o.id
+          and entered.new_status in (
+            'submitted'::public.order_status,
+            'payment_confirmed'::public.order_status,
+            'received_by_vendor'::public.order_status,
+            'accepted'::public.order_status,
+            'preparing'::public.order_status,
+            'ready_for_collection'::public.order_status,
+            'collected'::public.order_status,
+            'completed'::public.order_status,
+            'collection_not_completed'::public.order_status,
+            'delivery_in_progress'::public.order_status,
+            'delivered'::public.order_status
+          )
+      )
+  ),
+  order_outcomes as (
+    select
+      history.order_id,
+      bool_or(history.new_status = 'cancelled'::public.order_status) as was_cancelled,
+      bool_or(history.new_status = 'rejected'::public.order_status) as was_rejected
+    from public.order_status_history history
+    join scoped_orders orders on orders.id = history.order_id
+    group by history.order_id
   ),
   prep_samples as (
     select
@@ -112,10 +139,10 @@ begin
            )
       )::integer as completed_orders,
       count(orders.id) filter (
-        where orders.status = 'cancelled'::public.order_status
+        where coalesce(outcomes.was_cancelled, false)
       )::integer as cancelled_orders,
       count(orders.id) filter (
-        where orders.status = 'rejected'::public.order_status
+        where coalesce(outcomes.was_rejected, false)
       )::integer as rejected_orders,
       coalesce(refunds.refunded_orders, 0)::integer as refunded_orders,
       prep.average_prep_minutes,
@@ -124,6 +151,7 @@ begin
       coalesce(ratings.rating_count, 0)::integer as rating_count
     from scoped_orders orders
     join public.vendors vendors on vendors.id = orders.vendor_id
+    left join order_outcomes outcomes on outcomes.order_id = orders.id
     left join prep_stats prep on prep.vendor_id = vendors.id
     left join rating_stats ratings on ratings.vendor_id = vendors.id
     left join refund_stats refunds on refunds.vendor_id = vendors.id
@@ -156,13 +184,10 @@ begin
              'completed'::public.order_status
            )
       )::integer as completed_orders,
-      count(*) filter (
-        where scoped_orders.status = 'cancelled'::public.order_status
-      )::integer as cancelled_orders,
-      count(*) filter (
-        where scoped_orders.status = 'rejected'::public.order_status
-      )::integer as rejected_orders
+      count(*) filter (where coalesce(outcomes.was_cancelled, false))::integer as cancelled_orders,
+      count(*) filter (where coalesce(outcomes.was_rejected, false))::integer as rejected_orders
     from scoped_orders
+    left join order_outcomes outcomes on outcomes.order_id = scoped_orders.id
   ),
   item_totals as (
     select
