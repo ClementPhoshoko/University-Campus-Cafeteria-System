@@ -7772,10 +7772,68 @@ select.admin-input {
   font-weight: var(--font-weight-semibold);
 }
 
+.admin-reports__tab--unavailable {
+  opacity: 0.58;
+  cursor: not-allowed;
+}
+
+.admin-reports__tab-status {
+  padding: 2px 6px;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-full);
+  color: var(--color-text-tertiary);
+  font-size: 0.58rem;
+  font-weight: var(--font-weight-semibold);
+  line-height: 1.3;
+  text-transform: uppercase;
+}
+
+.admin-reports__unavailable {
+  color: var(--color-text-tertiary);
+}
+
+.admin-reports__unavailable .admin-card__title {
+  color: var(--color-text-secondary);
+}
+
+.admin-reports__unavailable p {
+  margin: var(--space-2) 0 0;
+  max-width: 620px;
+  font-size: 0.82rem;
+  line-height: 1.5;
+}
+
 .admin-report-stack {
   display: flex;
   flex-direction: column;
   gap: var(--space-5);
+}
+
+.admin-peak-report__heatmap-skeleton {
+  padding-top: var(--space-2);
+}
+
+.admin-peak-report__hour-label {
+  width: 30px;
+  height: 9px;
+  justify-self: center;
+}
+
+.admin-peak-report__heatmap-cell {
+  width: 100%;
+  min-width: 44px;
+  height: 44px;
+}
+
+.admin-peak-report__chart-skeleton {
+  display: block;
+  width: 100%;
+  height: 220px;
+  border-radius: var(--radius-md);
+}
+
+.admin-peak-report__chart-skeleton--hourly {
+  height: 260px;
 }
 
 .admin-sales-skeleton__chart {
@@ -8075,7 +8133,8 @@ select.admin-input {
 
 .admin-heatmap__head {
   display: grid;
-  grid-template-columns: 60px repeat(10, 1fr);
+  grid-template-columns: 60px repeat(24, minmax(44px, 1fr));
+  min-width: max-content;
   gap: 4px;
   font-size: 0.7rem;
   color: var(--color-text-tertiary);
@@ -8095,7 +8154,8 @@ select.admin-input {
 
 .admin-heatmap__row {
   display: grid;
-  grid-template-columns: 60px repeat(10, 1fr);
+  grid-template-columns: 60px repeat(24, minmax(44px, 1fr));
+  min-width: max-content;
   gap: 4px;
 }
 
@@ -8157,7 +8217,13 @@ select.admin-input {
 @media (max-width: 768px) {
   .admin-heatmap__head,
   .admin-heatmap__row {
-    grid-template-columns: 50px repeat(10, minmax(48px, 1fr));
+    grid-template-columns: 50px repeat(24, minmax(44px, 1fr));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .admin-peak-report .skeleton {
+    animation: none;
   }
 }
 

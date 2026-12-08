@@ -9,9 +9,9 @@ Do not preserve a chart, KPI, tip, or action simply because it is already in the
 ## Current findings
 
 - `AdminDashboardPage.jsx` imports dashboard values from `adminMockData.js`. Its date selector changes the label but not the data; "Load more" uses `setTimeout` over mock arrays; approval and failed-payment actions have no handlers.
-- The non-Corporate report components in `AdminReportsPage.jsx` use `SALES_REPORT`, `VENDOR_PERFORMANCE_REPORT`, `DEMAND_REPORT`, and `PEAK_REPORT` from `adminMockData.js`. The selected range currently changes presentation text only.
+- Sales, Vendor Performance, and Peak Times use live Admin report APIs. Demand & Wastage is visibly unavailable until reliable wastage capture is in place; it does not display demonstration figures.
 - Corporate is already fetched through `getCorporateReport`; its range is intentionally separate and its export is the only live report export. The Schedule email and Print PDF buttons are not implemented.
-- There are no Admin `GET /admin/dashboard` or `GET /admin/reports` handlers in the current server routes. The existing vendor report is vendor-manager scoped and the auditor report is an auditor-only, privacy-limited operational aggregate; neither is an Admin report API.
+- Admin report endpoints exist for Sales, Vendor Performance, and Peak Times. There is still no Admin dashboard endpoint. The Auditor operational report remains auditor-only and is not the Admin report API.
 - The schema has useful sources: `orders` and `order_items` snapshots; `payments` and `refunds`; `order_status_history`; `ratings`; `vendors` and `vendor_locations`; and `wastage_records`.
 - `order_items` preserves item name, quantity, price, and line total, but not the item's category at order time. Joining old orders to the current menu category can misclassify history.
 - `wastage_records` stores planned, ordered, produced, unsold, wasted quantities, reason, location, and business date. A missing row means "not recorded", not necessarily "zero waste".
@@ -78,14 +78,16 @@ Do not preserve a chart, KPI, tip, or action simply because it is already in the
 
 ### 5. Connect Peak Times
 
-- [ ] Aggregate orders by created time in the selected range and the agreed order scope/timezone.
-- [ ] Fill missing day/hour buckets with zero so the chart is stable and comparable.
-- [ ] Drive the day/hour heatmap, hourly distribution, and peak summaries from the same response.
-- [ ] Use a fixed 7-by-24 heatmap (or an explicitly selected operating-hours view); do not retain the current random, fixed 08:00–17:00 mock data.
-- [ ] No pagination is needed for the fixed heatmap or weekday/hour charts.
+- [x] Aggregate personal orders that entered vendor workflow by created time in the selected range and Africa/Johannesburg timezone.
+- [x] Fill missing day/hour buckets with zero so the chart is stable and comparable.
+- [x] Drive the 7-by-24 heatmap, hourly distribution, and peak summaries from the same response.
+- [x] Replace random mock data with range-normalized hourly and weekday averages.
+- [x] No pagination is needed for the fixed heatmap or weekday/hour charts.
+- [ ] Apply migration 053 and verify known order buckets, role access, and query latency in the target database.
 
 ### 6. Connect Demand & Wastage only where records support it
 
+- [ ] Keep the tab muted and unavailable until a reliable vendor wastage recording workflow exists.
 - [ ] Aggregate `wastage_records` by business date, item, location, and reason; use `order_items` snapshots for ordered-item demand only where the order-status inclusion rule is defined.
 - [ ] Show planned, ordered, produced, unsold, and wasted quantities only for the records actually available. Indicate the number of reporting locations/days with submitted records.
 - [ ] Add a paginated item/location table for large result sets and a bounded trend chart for the selected range.
@@ -103,7 +105,7 @@ Do not preserve a chart, KPI, tip, or action simply because it is already in the
 
 ### 8. Closeout and acceptance
 
-- [ ] Remove imports of the four non-Corporate report mock constants and dashboard mock constants from the production pages.
+- [x] Remove imports of the non-Corporate report mock constants from the production reports page; keep dashboard mocks as a separate task.
 - [ ] Verify each range/filter changes the API response, and totals match known database records for statuses, payments, refunds, ratings, and wastage.
 - [ ] Verify Admin-only access, Finance access remains limited to the Corporate workflow, and Auditor APIs remain read-only and privacy-limited.
 - [ ] Verify pagination on large datasets, stable page ordering, responsive charts/tables, keyboard-accessible filters/tabs, and skeleton/error/empty states.

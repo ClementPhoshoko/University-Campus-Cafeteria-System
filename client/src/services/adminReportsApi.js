@@ -23,3 +23,12 @@ export function getAdminVendorPerformanceReport({
     cache: 'no-store',
   });
 }
+
+export function getAdminPeakTimesReport({ token, range = '30d', signal } = {}) {
+  return apiRequest('/admin/reports/peaks', {
+    token,
+    signal,
+    query: { range },
+    cache: 'no-store',
+  });
+}

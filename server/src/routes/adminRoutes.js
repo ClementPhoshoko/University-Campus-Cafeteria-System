@@ -32,6 +32,7 @@ import {
 } from '../controllers/adminConfigurationController.js';
 import { getAdminSalesReport } from '../controllers/adminSalesReportController.js';
 import { getAdminVendorPerformanceReport } from '../controllers/adminVendorPerformanceReportController.js';
+import { getAdminPeakTimesReport } from '../controllers/adminPeakTimesReportController.js';
 
 const adminRouter = Router();
 
@@ -62,6 +63,7 @@ adminRouter.patch('/admin/configuration/cancellations/:vendorLocationId', saveAd
 adminRouter.get('/admin/complaints', listAdminComplaints);
 adminRouter.get('/admin/reports/sales', getAdminSalesReport);
 adminRouter.get('/admin/reports/vendors', getAdminVendorPerformanceReport);
+adminRouter.get('/admin/reports/peaks', getAdminPeakTimesReport);
 adminRouter.get('/admin/support-agents', listSupportAgents);
 adminRouter.get('/admin/complaints/:caseId', getAdminComplaint);
 adminRouter.patch('/admin/complaints/:caseId', updateAdminComplaint);

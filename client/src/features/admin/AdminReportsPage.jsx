@@ -13,8 +13,6 @@ import {
   IconMail,
   IconArrowUpRight,
   IconTrendingUp,
-  IconLeaf,
-  IconAlertTriangle,
   IconChartBar,
   IconUsers,
   IconShoppingBag,
@@ -33,7 +31,6 @@ import {
   YAxis,
   Tooltip,
   CartesianGrid,
-  Legend,
   PieChart,
   Pie,
   Cell,
@@ -43,14 +40,16 @@ import Skeleton from '../../components/ui/Skeleton.jsx';
 import SkeletonTable from '../../components/ui/SkeletonTable.jsx';
 import Pagination from '../../components/ui/Pagination.jsx';
 import { useAuth } from '../../hooks/useAuth.js';
-import { getAdminSalesReport, getAdminVendorPerformanceReport } from '../../services/adminReportsApi.js';
+import {
+  getAdminPeakTimesReport,
+  getAdminSalesReport,
+  getAdminVendorPerformanceReport,
+} from '../../services/adminReportsApi.js';
 import { exportCorporateReport, getCorporateReport } from '../../services/corporateApi.js';
 import { downloadCsvFile } from '../../utils/downloadCsv.js';
 import {
   REPORT_TYPES,
   REPORT_RANGES,
-  DEMAND_REPORT,
-  PEAK_REPORT,
   formatCurrency,
 } from './adminMockData.js';
 
@@ -99,8 +98,8 @@ function StatTile({ label, value, sub, trend, icon: Icon, tone = 'blue' }) {
     Produced: IconBuildingStore,
     'Peak hour': IconClock,
     'Peak day': IconCalendar,
-    'Lunch window': IconClock,
-    'Quiet hours': IconClock,
+    'Busiest 3-hour window': IconClock,
+    'Quiet hour': IconClock,
     'Active cost centres': IconBuilding,
     'Avg order': IconReceipt,
   }[label] || IconChartBar);
@@ -694,109 +693,61 @@ function VendorPerformanceReport({ range, token }) {
 
 /* ── DEMAND & WASTAGE ── */
 
-function DemandReport() {
-  const { plannedVsActual, trend, byMeal } = DEMAND_REPORT;
-
+function UnavailableDemandReport() {
   return (
-    <div className="admin-report-stack">
-      <section className="admin-reports__kpis" aria-label="Demand summary">
-        <StatTile label="Planned" value={plannedVsActual.planned.toLocaleString()} sub="units this period" tone="blue" />
-        <StatTile label="Ordered" value={plannedVsActual.ordered.toLocaleString()} sub={`${Math.round((plannedVsActual.ordered / plannedVsActual.planned) * 100)}% of plan`} tone="green" />
-        <StatTile label="Produced" value={plannedVsActual.produced.toLocaleString()} sub="kitchen output" tone="blue" />
-        <StatTile
-          label="Waste rate"
-          value={`${plannedVsActual.wasteRate.toFixed(1)}%`}
-          sub={`${plannedVsActual.unsold.toLocaleString()} unsold / ${plannedVsActual.wasted.toLocaleString()} wasted`}
-          icon={IconAlertTriangle}
-          tone="amber"
-        />
-      </section>
+    <section className="admin-card admin-reports__unavailable" aria-label="Demand and wastage unavailable">
+      <span className="admin-card__eyebrow">Not available yet</span>
+      <h3 className="admin-card__title">Demand &amp; wastage reporting is paused</h3>
+      <p>Vendor wastage data is not being recorded yet. This report will be enabled once reliable data capture is available.</p>
+    </section>
+  );
+}
 
+/* ── PEAK TIMES (HEATMAP) ── */
+
+const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+const WEEKDAYS_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+const formatHourLabel = (hour) => `${String(hour).padStart(2, '0')}:00`;
+
+function PeakReportSkeleton() {
+  return (
+    <div className="admin-report-stack admin-peak-report" role="status" aria-label="Loading peak-times report" aria-busy="true">
+      <section className="admin-reports__kpis" aria-hidden="true">
+        {[
+          ['Peak hour', 'Average orders per day'],
+          ['Peak day', 'Average for this weekday'],
+          ['Busiest 3-hour window', 'Average orders per day'],
+          ['Quiet hour', 'Average orders per day'],
+        ].map(([label, sub]) => <ReportKpiSkeleton key={label} label={label} sub={sub} />)}
+      </section>
       <div className="admin-order-grid">
         <div className="admin-order-grid__main">
           <section className="admin-card">
-            <SectionHeader eyebrow="Weekly" title="Planned vs ordered vs wasted" />
-            <div className="admin-card__chart">
-              <ResponsiveContainer width="100%" height={300}>
-                <ComposedChart data={trend} margin={{ top: 10, right: 16, bottom: 0, left: -10 }}>
-                  <CartesianGrid stroke="rgba(10,140,255,0.08)" vertical={false} />
-                  <XAxis dataKey="week" stroke="#98A3AF" fontSize={11} tickLine={false} axisLine={false} />
-                  <YAxis stroke="#98A3AF" fontSize={11} tickLine={false} axisLine={false} />
-                  <Tooltip
-                    contentStyle={{
-                      background: 'rgba(255,255,255,0.96)',
-                      border: '1px solid #E4F2FF',
-                      borderRadius: 8,
-                      fontSize: 12,
-                    }}
-                  />
-                  <Legend wrapperStyle={{ fontSize: 11 }} />
-                  <Bar dataKey="planned" fill="#E4F2FF" radius={[4, 4, 0, 0]} name="Planned" />
-                  <Bar dataKey="ordered" fill="#0A8CFF" radius={[4, 4, 0, 0]} name="Ordered" />
-                  <Bar dataKey="produced" fill="#22A559" radius={[4, 4, 0, 0]} name="Produced" />
-                  <Line type="monotone" dataKey="wasted" stroke="#D94A4A" strokeWidth={2} name="Wasted" />
-                </ComposedChart>
-              </ResponsiveContainer>
+            <SectionHeader eyebrow="Demand heatmap" title="Average orders by weekday & hour" sub="Average orders for each weekday/hour across the selected range." />
+            <div className="admin-heatmap admin-peak-report__heatmap-skeleton" aria-hidden="true">
+              <div className="admin-heatmap__head">
+                <span />
+                {Array.from({ length: 24 }, (_, hour) => <Skeleton key={hour} className="admin-peak-report__hour-label" />)}
+              </div>
+              {WEEKDAYS.map((day) => (
+                <div key={day} className="admin-heatmap__row">
+                  <span className="admin-heatmap__day">{day.slice(0, 3)}</span>
+                  {Array.from({ length: 24 }, (_, hour) => (
+                    <Skeleton key={hour} className="admin-peak-report__heatmap-cell" />
+                  ))}
+                </div>
+              ))}
             </div>
           </section>
-
           <section className="admin-card">
-            <SectionHeader eyebrow="By meal" title="Demand vs waste by item" />
-            <table className="admin-table">
-              <thead>
-                <tr>
-                  <th>Meal</th>
-                  <th>Planned</th>
-                  <th>Ordered</th>
-                  <th>Produced</th>
-                  <th>Wasted</th>
-                  <th>Waste %</th>
-                </tr>
-              </thead>
-              <tbody>
-                {byMeal.map((m) => {
-                  const pct = Math.round((m.wasted / m.produced) * 100);
-                  return (
-                    <tr key={m.meal} className="admin-order-row">
-                      <td className="admin-vendor-name">{m.meal}</td>
-                      <td>{m.planned.toLocaleString()}</td>
-                      <td>{m.ordered.toLocaleString()}</td>
-                      <td>{m.produced.toLocaleString()}</td>
-                      <td>{m.wasted.toLocaleString()}</td>
-                      <td>
-                        <span className={`admin-flag admin-flag--${pct < 5 ? 'success' : pct < 10 ? 'warning' : 'error'}`}>
-                          {pct}%
-                        </span>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+            <SectionHeader eyebrow="By day" title="Orders by weekday" />
+            <Skeleton className="admin-peak-report__chart-skeleton" aria-hidden="true" />
           </section>
         </div>
-
         <div className="admin-order-grid__side">
           <section className="admin-card">
-            <SectionHeader eyebrow="Insights" title="Waste reduction tips" />
-            <ul className="admin-report-tips">
-              <li>
-                <span className="admin-report-tips__icon admin-report-tips__icon--success"><IconLeaf size={14} stroke={2} /></span>
-                <span><strong>Vegetable Pasta</strong> sold out 2x in the last week — increase planned quantity by ~10%.</span>
-              </li>
-              <li>
-                <span className="admin-report-tips__icon admin-report-tips__icon--warning"><IconAlertTriangle size={14} stroke={2} /></span>
-                <span><strong>Berry Scone</strong> over-produced on Mondays. Drop production by 8% on Mondays.</span>
-              </li>
-              <li>
-                <span className="admin-report-tips__icon admin-report-tips__icon--info"><IconChartBar size={14} stroke={2} /></span>
-                <span><strong>House Cappuccino</strong> demand peaks 11:00 – 13:00 — stagger prep rounds to reduce waste.</span>
-              </li>
-              <li>
-                <span className="admin-report-tips__icon admin-report-tips__icon--success"><IconLeaf size={14} stroke={2} /></span>
-                <span>Save the average <strong>R 9 400 / month</strong> by tuning top 5 menu items to actual demand.</span>
-              </li>
-            </ul>
+            <SectionHeader eyebrow="By hour" title="Average hourly distribution" />
+            <Skeleton className="admin-peak-report__chart-skeleton admin-peak-report__chart-skeleton--hourly" aria-hidden="true" />
           </section>
         </div>
       </div>
@@ -804,52 +755,153 @@ function DemandReport() {
   );
 }
 
-/* ── PEAK TIMES (HEATMAP) ── */
+function PeakReport({ range, token }) {
+  const [report, setReport] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [retry, setRetry] = useState(0);
 
-function PeakReport() {
-  const { byHour, byDayOfWeek, heatmap } = PEAK_REPORT;
+  useEffect(() => {
+    const controller = new AbortController();
+    setLoading(true);
+    setError('');
+    setReport(null);
 
-  const maxHeat = Math.max(...heatmap.map((h) => h.value));
-  const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-  const hours = ['08', '09', '10', '11', '12', '13', '14', '15', '16', '17'];
+    if (!token) {
+      setError('Your session is unavailable. Sign in again to view this report.');
+      setLoading(false);
+      return () => controller.abort();
+    }
+
+    getAdminPeakTimesReport({ token, range, signal: controller.signal })
+      .then((response) => {
+        if (controller.signal.aborted) return;
+        if (!response?.success
+          || !response.report?.summary
+          || !Array.isArray(response.report.byHour)
+          || !Array.isArray(response.report.byWeekday)
+          || !Array.isArray(response.report.heatmap)) {
+          throw new Error('The peak-times report response was incomplete. Please retry.');
+        }
+        setReport(response.report);
+      })
+      .catch((requestError) => {
+        if (!controller.signal.aborted && requestError.name !== 'AbortError') {
+          setError(requestError.message || 'Could not load the peak-times report.');
+        }
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setLoading(false);
+      });
+
+    return () => controller.abort();
+  }, [range, retry, token]);
+
+  if (loading) return <PeakReportSkeleton />;
+  if (error || !report) {
+    return (
+      <div className="admin-sales-report__error" role="alert">
+        <p>{error || 'Peak-times report data is unavailable.'}</p>
+        <button type="button" className="admin-action" onClick={() => setRetry((value) => value + 1)}>
+          Retry
+        </button>
+      </div>
+    );
+  }
+
+  const { summary, byHour: hourlyTotals, byWeekday, heatmap } = report;
+  if (!summary.orders) {
+    return (
+      <div className="admin-report-stack">
+        <section className="admin-reports__kpis" aria-label="Peak-times summary">
+          <StatTile label="Peak hour" value="—" sub="No orders in range" />
+          <StatTile label="Peak day" value="—" sub="No orders in range" />
+          <StatTile label="Busiest 3-hour window" value="—" sub="No orders in range" />
+          <StatTile label="Quiet hour" value="—" sub="No orders in range" />
+        </section>
+        <div className="admin-empty">
+          <h3>No vendor-workflow orders in this range</h3>
+          <p>Try a longer date range to view peak ordering times.</p>
+        </div>
+      </div>
+    );
+  }
+
+  const averagePerDay = (orders) => orders / summary.days;
+  const hourlyData = hourlyTotals.map((row) => ({
+    ...row,
+    hourLabel: formatHourLabel(row.hour),
+    averageOrders: averagePerDay(row.orders),
+  }));
+  const peakHour = hourlyData.reduce((best, row) => (
+    row.averageOrders > best.averageOrders ? row : best
+  ), hourlyData[0]);
+  const quietHour = hourlyData.reduce((quietest, row) => (
+    row.averageOrders < quietest.averageOrders ? row : quietest
+  ), hourlyData[0]);
+  const peakDay = byWeekday.reduce((best, row) => (
+    row.averageOrders > best.averageOrders ? row : best
+  ), byWeekday[0]);
+  let busiestWindow = { start: 0, averageOrders: -1 };
+  for (let start = 0; start <= hourlyData.length - 3; start += 1) {
+    const windowOrders = hourlyData.slice(start, start + 3)
+      .reduce((total, row) => total + row.orders, 0);
+    const windowAverage = averagePerDay(windowOrders);
+    if (windowAverage > busiestWindow.averageOrders) {
+      busiestWindow = { start, averageOrders: windowAverage };
+    }
+  }
+  const windowEnd = busiestWindow.start + 2;
+  const heatmapMax = Math.max(...heatmap.map((cell) => cell.averageOrders));
+  const heatmapBySlot = new Map(heatmap.map((cell) => [`${cell.weekday}-${cell.hour}`, cell]));
 
   return (
-    <div className="admin-report-stack">
-      <section className="admin-reports__kpis">
-        <StatTile label="Peak hour" value="13:00" sub="386 orders · daily avg" tone="blue" />
-        <StatTile label="Peak day" value="Thursday" sub="728 orders · avg" tone="green" />
-        <StatTile label="Lunch window" value="12:00 – 14:00" sub="62% of daily orders" tone="amber" />
-        <StatTile label="Quiet hours" value="08:00 – 10:00" sub="ideal for promos" tone="blue" />
+    <div className="admin-report-stack admin-peak-report">
+      <section className="admin-reports__kpis" aria-label="Peak-times summary">
+        <StatTile label="Peak hour" value={peakHour.hourLabel} sub={`${peakHour.averageOrders.toFixed(1)} orders per day on average`} tone="blue" />
+        <StatTile label="Peak day" value={WEEKDAYS[peakDay.weekday - 1]} sub={`${Number(peakDay.averageOrders).toFixed(1)} orders per matching weekday`} tone="green" />
+        <StatTile
+          label="Busiest 3-hour window"
+          value={`${formatHourLabel(busiestWindow.start)}–${formatHourLabel(windowEnd).replace(':00', ':59')}`}
+          sub={`${busiestWindow.averageOrders.toFixed(1)} orders per day on average`}
+          tone="amber"
+        />
+        <StatTile label="Quiet hour" value={quietHour.hourLabel} sub={`${quietHour.averageOrders.toFixed(1)} orders per day on average`} tone="blue" />
       </section>
 
       <div className="admin-order-grid">
         <div className="admin-order-grid__main">
           <section className="admin-card">
-            <SectionHeader eyebrow="Demand heatmap" title="Orders by day & hour" />
+            <SectionHeader
+              eyebrow="Demand heatmap"
+              title="Average orders by weekday & hour"
+              sub="Average orders for each weekday/hour across the selected range, in Africa/Johannesburg time."
+            />
             <div className="admin-heatmap">
               <div className="admin-heatmap__head">
-                <span></span>
-                {hours.map((h) => (
-                  <span key={h} className="admin-heatmap__hour">{h}:00</span>
+                <span />
+                {hourlyData.map((row) => (
+                  <span key={row.hour} className="admin-heatmap__hour">{row.hourLabel}</span>
                 ))}
               </div>
-              {days.map((d) => (
-                <div key={d} className="admin-heatmap__row">
-                  <span className="admin-heatmap__day">{d}</span>
-                  {hours.map((h) => {
-                    const cell = heatmap.find((x) => x.day === d && x.hour === h);
-                    const intensity = cell ? Math.min(cell.value / maxHeat, 1) : 0;
+              {WEEKDAYS_SHORT.map((day, dayIndex) => (
+                <div key={day} className="admin-heatmap__row">
+                  <span className="admin-heatmap__day">{day}</span>
+                  {hourlyData.map((row) => {
+                    const cell = heatmapBySlot.get(`${dayIndex + 1}-${row.hour}`);
+                    const averageOrders = Number(cell?.averageOrders || 0);
+                    const intensity = heatmapMax ? averageOrders / heatmapMax : 0;
                     return (
                       <div
-                        key={`${d}-${h}`}
+                        key={`${day}-${row.hour}`}
                         className="admin-heatmap__cell"
                         style={{
                           background: `rgba(10, 140, 255, ${0.06 + intensity * 0.85})`,
                           borderColor: `rgba(10, 140, 255, ${0.1 + intensity * 0.4})`,
                         }}
-                        title={`${d} ${h}:00 — ${cell?.value ?? 0} orders`}
+                        title={`${day} ${row.hourLabel}: ${averageOrders.toFixed(2)} average orders; ${cell?.orders ?? 0} total in range`}
                       >
-                        <span>{cell?.value ?? '—'}</span>
+                        <span>{averageOrders.toFixed(1)}</span>
                       </div>
                     );
                   })}
@@ -857,16 +909,17 @@ function PeakReport() {
               ))}
             </div>
           </section>
-
           <section className="admin-card">
-            <SectionHeader eyebrow="By day" title="Orders by day of week" />
+            <SectionHeader eyebrow="By day" title="Average orders by weekday" sub="Average per occurrence of each weekday in the selected range." />
             <div className="admin-card__chart">
               <ResponsiveContainer width="100%" height={220}>
-                <BarChart data={byDayOfWeek} margin={{ top: 10, right: 16, bottom: 0, left: -10 }}>
+                <BarChart data={byWeekday} margin={{ top: 10, right: 16, bottom: 0, left: -10 }}>
                   <CartesianGrid stroke="rgba(10,140,255,0.08)" vertical={false} />
-                  <XAxis dataKey="day" stroke="#98A3AF" fontSize={11} tickLine={false} axisLine={false} />
+                  <XAxis dataKey="weekday" tickFormatter={(weekday) => WEEKDAYS_SHORT[weekday - 1]} stroke="#98A3AF" fontSize={11} tickLine={false} axisLine={false} />
                   <YAxis stroke="#98A3AF" fontSize={11} tickLine={false} axisLine={false} />
                   <Tooltip
+                    labelFormatter={(weekday) => WEEKDAYS[weekday - 1]}
+                    formatter={(value) => [`${Number(value).toFixed(2)} orders`, 'Daily average']}
                     contentStyle={{
                       background: 'rgba(255,255,255,0.96)',
                       border: '1px solid #E4F2FF',
@@ -874,19 +927,18 @@ function PeakReport() {
                       fontSize: 12,
                     }}
                   />
-                  <Bar dataKey="orders" fill="#0A8CFF" radius={[6, 6, 0, 0]} />
+                  <Bar dataKey="averageOrders" fill="#0A8CFF" radius={[6, 6, 0, 0]} name="Average orders" />
                 </BarChart>
               </ResponsiveContainer>
             </div>
           </section>
         </div>
-
         <div className="admin-order-grid__side">
           <section className="admin-card">
-            <SectionHeader eyebrow="By hour" title="Hourly distribution" />
+            <SectionHeader eyebrow="By hour" title="Average hourly distribution" sub="Average orders per hour across the selected date range." />
             <div className="admin-card__chart">
               <ResponsiveContainer width="100%" height={260}>
-                <AreaChart data={byHour} margin={{ top: 10, right: 16, bottom: 0, left: -10 }}>
+                <AreaChart data={hourlyData} margin={{ top: 10, right: 16, bottom: 0, left: -10 }}>
                   <defs>
                     <linearGradient id="peakAreaFill" x1="0" y1="0" x2="0" y2="1">
                       <stop offset="0%" stopColor="#0A8CFF" stopOpacity={0.4} />
@@ -894,9 +946,10 @@ function PeakReport() {
                     </linearGradient>
                   </defs>
                   <CartesianGrid stroke="rgba(10,140,255,0.08)" vertical={false} />
-                  <XAxis dataKey="hour" stroke="#98A3AF" fontSize={11} tickLine={false} axisLine={false} />
+                  <XAxis dataKey="hourLabel" interval={2} stroke="#98A3AF" fontSize={11} tickLine={false} axisLine={false} />
                   <YAxis stroke="#98A3AF" fontSize={11} tickLine={false} axisLine={false} />
                   <Tooltip
+                    formatter={(value) => [`${Number(value).toFixed(2)} orders per day`, 'Hourly average']}
                     contentStyle={{
                       background: 'rgba(255,255,255,0.96)',
                       border: '1px solid #E4F2FF',
@@ -904,7 +957,7 @@ function PeakReport() {
                       fontSize: 12,
                     }}
                   />
-                  <Area type="monotone" dataKey="orders" stroke="#0A8CFF" strokeWidth={2.5} fill="url(#peakAreaFill)" />
+                  <Area type="monotone" dataKey="averageOrders" stroke="#0A8CFF" strokeWidth={2.5} fill="url(#peakAreaFill)" name="Average orders" />
                 </AreaChart>
               </ResponsiveContainer>
             </div>
@@ -1102,8 +1155,8 @@ export default function AdminReportsPage() {
     switch (tab) {
       case 'sales': return <SalesReport range={range} token={session?.access_token} />;
       case 'vendors': return <VendorPerformanceReport key={range} range={range} token={session?.access_token} />;
-      case 'demand': return <DemandReport />;
-      case 'peak': return <PeakReport />;
+      case 'demand': return <UnavailableDemandReport />;
+      case 'peak': return <PeakReport key={range} range={range} token={session?.access_token} />;
       case 'corporate': return <CorporateReport />;
       default: return <SalesReport />;
     }
@@ -1147,31 +1200,37 @@ export default function AdminReportsPage() {
             ? 'Sales data is live; CSV export is not available for this report yet.'
             : tab === 'vendors'
               ? 'Vendor performance data is live; CSV export is not available for this report yet.'
-              : 'CSV export is available only for the live Corporate report; this report tab still uses mock data.'}
+              : tab === 'peak'
+                ? 'Peak-times data is live; CSV export is not available for this report yet.'
+                : 'Demand & wastage reporting is unavailable until vendor wastage data is recorded.'}
       </p>
       {exportError && <p className="admin-reports__export-error" role="alert">{exportError}</p>}
 
       <div className="admin-vendors__tabs" role="tablist">
         {REPORT_TYPES.map((t) => {
           const Icon = ICON_MAP[t.icon];
+          const unavailable = t.id === 'demand';
           return (
             <button
               key={t.id}
               type="button"
               role="tab"
               aria-selected={tab === t.id}
-              className={`admin-vendors__tab${tab === t.id ? ' admin-vendors__tab--active' : ''}`}
-              onClick={() => setTab(t.id)}
+              aria-disabled={unavailable || undefined}
+              title={unavailable ? 'Unavailable until vendor wastage data is being recorded.' : undefined}
+              className={`admin-vendors__tab${tab === t.id ? ' admin-vendors__tab--active' : ''}${unavailable ? ' admin-reports__tab--unavailable' : ''}`}
+              onClick={() => { if (!unavailable) setTab(t.id); }}
             >
               {Icon && <Icon size={16} stroke={1.8} />}
               {t.label}
+              {unavailable && <span className="admin-reports__tab-status">Unavailable</span>}
             </button>
           );
         })}
       </div>
 
       <div className="admin-reports__controls">
-        {tab !== 'corporate' && (
+        {tab !== 'corporate' && tab !== 'demand' && (
           <div className="admin-reports__filters">
             <div className="admin-reports__filter-label">
               <IconCalendar size={14} stroke={1.8} />
@@ -1194,7 +1253,11 @@ export default function AdminReportsPage() {
         )}
         <div className="admin-reports__active-name">
           <IconFileAnalytics size={14} stroke={1.8} />
-          {tab === 'corporate' ? 'Corporate · Live report' : `${currentReport?.label} · ${REPORT_RANGES.find((r) => r.id === range).label}`}
+          {tab === 'corporate'
+            ? 'Corporate · Live report'
+            : tab === 'demand'
+              ? 'Demand & wastage · Unavailable'
+              : `${currentReport?.label} · ${REPORT_RANGES.find((r) => r.id === range).label}`}
         </div>
       </div>
 
