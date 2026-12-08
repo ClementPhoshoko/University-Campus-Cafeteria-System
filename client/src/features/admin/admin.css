@@ -7813,16 +7813,41 @@ select.admin-input {
   padding-top: var(--space-2);
 }
 
-.admin-peak-report__hour-label {
+.admin-peak-report__heatmap-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.admin-peak-report__shift-button {
+  display: grid;
+  place-items: center;
   width: 30px;
-  height: 9px;
+  height: 30px;
+  min-width: 30px;
+  padding: 0;
+}
+
+.admin-peak-report__hour-range {
+  min-width: 94px;
+  color: var(--color-text-secondary);
+  font-size: 0.72rem;
+  font-weight: var(--font-weight-semibold);
+  text-align: center;
+  white-space: nowrap;
+}
+
+.admin-peak-report__hour-label {
+  width: 36px;
+  height: 8px;
   justify-self: center;
 }
 
 .admin-peak-report__heatmap-cell {
   width: 100%;
-  min-width: 44px;
-  height: 44px;
+  min-width: 0;
+  height: 32px;
+  border-radius: var(--radius-xs);
 }
 
 .admin-peak-report__chart-skeleton {
@@ -8126,16 +8151,15 @@ select.admin-input {
 .admin-heatmap {
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  overflow-x: auto;
-  padding-bottom: var(--space-2);
+  gap: 3px;
+  overflow: hidden;
 }
 
 .admin-heatmap__head {
   display: grid;
-  grid-template-columns: 60px repeat(24, minmax(44px, 1fr));
-  min-width: max-content;
-  gap: 4px;
+  grid-template-columns: 44px repeat(8, minmax(0, 1fr));
+  min-width: 0;
+  gap: 3px;
   font-size: 0.7rem;
   color: var(--color-text-tertiary);
   font-weight: var(--font-weight-semibold);
@@ -8149,33 +8173,36 @@ select.admin-input {
 
 .admin-heatmap__hour {
   text-align: center;
-  padding: 4px 0;
+  padding: 3px 0;
+  font-size: 0.62rem;
 }
 
 .admin-heatmap__row {
   display: grid;
-  grid-template-columns: 60px repeat(24, minmax(44px, 1fr));
-  min-width: max-content;
-  gap: 4px;
+  grid-template-columns: 44px repeat(8, minmax(0, 1fr));
+  min-width: 0;
+  gap: 3px;
 }
 
 .admin-heatmap__day {
   display: flex;
   align-items: center;
-  font-size: 0.78rem;
+  font-size: 0.68rem;
   font-weight: var(--font-weight-semibold);
   color: var(--color-text-primary);
 }
 
 .admin-heatmap__cell {
   position: relative;
-  min-height: 44px;
+  min-width: 0;
+  min-height: 32px;
+  height: 32px;
   border: 1px solid var(--color-border-subtle);
   border-radius: var(--radius-xs);
-  padding: 4px;
+  padding: 2px;
   display: grid;
   place-items: center;
-  font-size: 0.78rem;
+  font-size: 0.66rem;
   font-weight: var(--font-weight-semibold);
   color: var(--color-text-primary);
   cursor: pointer;
@@ -8217,7 +8244,7 @@ select.admin-input {
 @media (max-width: 768px) {
   .admin-heatmap__head,
   .admin-heatmap__row {
-    grid-template-columns: 50px repeat(24, minmax(44px, 1fr));
+    grid-template-columns: 38px repeat(8, minmax(0, 1fr));
   }
 }
 

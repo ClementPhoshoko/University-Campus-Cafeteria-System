@@ -12,6 +12,8 @@ import {
   IconPrinter,
   IconMail,
   IconArrowUpRight,
+  IconChevronLeft,
+  IconChevronRight,
   IconTrendingUp,
   IconChartBar,
   IconUsers,
@@ -707,9 +709,45 @@ function UnavailableDemandReport() {
 
 const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 const WEEKDAYS_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+const PEAK_HEATMAP_WINDOW_HOURS = 8;
+const PEAK_HEATMAP_SHIFT_HOURS = 4;
+const PEAK_HEATMAP_MAX_START = 24 - PEAK_HEATMAP_WINDOW_HOURS;
 const formatHourLabel = (hour) => `${String(hour).padStart(2, '0')}:00`;
 
+function PeakHeatmapControls({ hourStart, disabled = false, onShift }) {
+  const hourEnd = Math.min(hourStart + PEAK_HEATMAP_WINDOW_HOURS - 1, 23);
+  const rangeLabel = `${formatHourLabel(hourStart)}–${formatHourLabel(hourEnd).replace(':00', ':59')}`;
+
+  return (
+    <div className="admin-peak-report__heatmap-controls" role="group" aria-label="Shift displayed heatmap hours">
+      <button
+        type="button"
+        className="admin-action admin-action--ghost admin-peak-report__shift-button"
+        onClick={() => onShift(-PEAK_HEATMAP_SHIFT_HOURS)}
+        disabled={disabled || hourStart === 0}
+        aria-label={`Show 4 earlier hours than ${rangeLabel}`}
+        title="Shift 4 hours earlier"
+      >
+        <IconChevronLeft size={15} stroke={2} />
+      </button>
+      <span className="admin-peak-report__hour-range" aria-live="polite">{rangeLabel}</span>
+      <button
+        type="button"
+        className="admin-action admin-action--ghost admin-peak-report__shift-button"
+        onClick={() => onShift(PEAK_HEATMAP_SHIFT_HOURS)}
+        disabled={disabled || hourStart >= PEAK_HEATMAP_MAX_START}
+        aria-label={`Show 4 later hours than ${rangeLabel}`}
+        title="Shift 4 hours later"
+      >
+        <IconChevronRight size={15} stroke={2} />
+      </button>
+    </div>
+  );
+}
+
 function PeakReportSkeleton() {
+  const visibleHours = Array.from({ length: PEAK_HEATMAP_WINDOW_HOURS }, (_, hour) => hour);
+
   return (
     <div className="admin-report-stack admin-peak-report" role="status" aria-label="Loading peak-times report" aria-busy="true">
       <section className="admin-reports__kpis" aria-hidden="true">
@@ -723,16 +761,21 @@ function PeakReportSkeleton() {
       <div className="admin-order-grid">
         <div className="admin-order-grid__main">
           <section className="admin-card">
-            <SectionHeader eyebrow="Demand heatmap" title="Average orders by weekday & hour" sub="Average orders for each weekday/hour across the selected range." />
+            <SectionHeader
+              eyebrow="Demand heatmap"
+              title="Average orders by weekday & hour"
+              sub="Average orders for each weekday/hour across the selected range."
+              actions={<PeakHeatmapControls hourStart={0} disabled onShift={() => {}} />}
+            />
             <div className="admin-heatmap admin-peak-report__heatmap-skeleton" aria-hidden="true">
               <div className="admin-heatmap__head">
                 <span />
-                {Array.from({ length: 24 }, (_, hour) => <Skeleton key={hour} className="admin-peak-report__hour-label" />)}
+                {visibleHours.map((hour) => <Skeleton key={hour} className="admin-peak-report__hour-label" />)}
               </div>
               {WEEKDAYS.map((day) => (
                 <div key={day} className="admin-heatmap__row">
                   <span className="admin-heatmap__day">{day.slice(0, 3)}</span>
-                  {Array.from({ length: 24 }, (_, hour) => (
+                  {visibleHours.map((hour) => (
                     <Skeleton key={hour} className="admin-peak-report__heatmap-cell" />
                   ))}
                 </div>
@@ -760,6 +803,7 @@ function PeakReport({ range, token }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [retry, setRetry] = useState(0);
+  const [heatmapHourStart, setHeatmapHourStart] = useState(0);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -854,6 +898,10 @@ function PeakReport({ range, token }) {
   const windowEnd = busiestWindow.start + 2;
   const heatmapMax = Math.max(...heatmap.map((cell) => cell.averageOrders));
   const heatmapBySlot = new Map(heatmap.map((cell) => [`${cell.weekday}-${cell.hour}`, cell]));
+  const visibleHours = hourlyData.slice(
+    heatmapHourStart,
+    heatmapHourStart + PEAK_HEATMAP_WINDOW_HOURS,
+  );
 
   return (
     <div className="admin-report-stack admin-peak-report">
@@ -876,21 +924,32 @@ function PeakReport({ range, token }) {
               eyebrow="Demand heatmap"
               title="Average orders by weekday & hour"
               sub="Average orders for each weekday/hour across the selected range, in Africa/Johannesburg time."
+              actions={(
+                <PeakHeatmapControls
+                  hourStart={heatmapHourStart}
+                  onShift={(amount) => setHeatmapHourStart((current) => (
+                    Math.max(0, Math.min(PEAK_HEATMAP_MAX_START, current + amount))
+                  ))}
+                />
+              )}
             />
             <div className="admin-heatmap">
               <div className="admin-heatmap__head">
                 <span />
-                {hourlyData.map((row) => (
+                {visibleHours.map((row) => (
                   <span key={row.hour} className="admin-heatmap__hour">{row.hourLabel}</span>
                 ))}
               </div>
               {WEEKDAYS_SHORT.map((day, dayIndex) => (
                 <div key={day} className="admin-heatmap__row">
                   <span className="admin-heatmap__day">{day}</span>
-                  {hourlyData.map((row) => {
+                  {visibleHours.map((row) => {
                     const cell = heatmapBySlot.get(`${dayIndex + 1}-${row.hour}`);
                     const averageOrders = Number(cell?.averageOrders || 0);
                     const intensity = heatmapMax ? averageOrders / heatmapMax : 0;
+                    const cellLabel = averageOrders >= 100
+                      ? Math.round(averageOrders).toString()
+                      : averageOrders.toFixed(1);
                     return (
                       <div
                         key={`${day}-${row.hour}`}
@@ -901,7 +960,7 @@ function PeakReport({ range, token }) {
                         }}
                         title={`${day} ${row.hourLabel}: ${averageOrders.toFixed(2)} average orders; ${cell?.orders ?? 0} total in range`}
                       >
-                        <span>{averageOrders.toFixed(1)}</span>
+                        <span>{cellLabel}</span>
                       </div>
                     );
                   })}
