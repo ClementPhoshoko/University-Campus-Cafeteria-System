@@ -8008,6 +8008,10 @@ select.admin-input {
 .corporate-report-skeleton__vendor-total .corporate-report-skeleton__revenue { width: 88px; }
 .corporate-report-skeleton__vendor-total .corporate-report-skeleton__orders { width: 54px; height: 9px; }
 
+.admin-report-email-modal { width: min(460px, 92vw); }
+.admin-report-email-modal .admin-input { width: 100%; }
+.admin-report-email__success { margin: 0; color: var(--success-700); font-size: 0.8rem; }
+
 .admin-report-row {
   display: grid;
   grid-template-columns: 110px 1fr 140px;

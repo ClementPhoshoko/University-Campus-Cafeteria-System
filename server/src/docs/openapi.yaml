@@ -273,6 +273,41 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '409': { description: Unsupported currency or inconsistent payment currency }
+  '/admin/reports/email':
+    post:
+      tags: [Administration]
+      summary: Email an Admin report PDF
+      description: Admin-only. Sends a PDF attachment to one recipient and writes an audit export record. Corporate reports do not use a date range; Sales, Vendor Performance, and Peak Times require one of the supported ranges. Demand & Wastage is not available.
+      operationId: emailAdminReport
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [recipient, type, pdfBase64]
+              properties:
+                recipient: { type: string, format: email, maxLength: 254 }
+                type: { type: string, enum: [sales, vendors, peak, corporate] }
+                range: { type: string, enum: [7d, 30d, 90d, ytd], description: Required except for Corporate reports }
+                pdfBase64: { type: string, maxLength: 6990508, description: Base64-encoded PDF; maximum decoded size is 5 MiB }
+      responses:
+        '200':
+          description: Report email sent
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, message]
+                properties:
+                  success: { type: boolean, enum: [true] }
+                  message: { type: string }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '429': { description: Rate limit exceeded }
+        '500': { description: Email delivery or audit logging failed }
   '/admin/configuration/service-fees':
     get:
       tags: [Administration]

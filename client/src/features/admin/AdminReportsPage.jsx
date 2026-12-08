@@ -42,6 +42,7 @@ import Skeleton from '../../components/ui/Skeleton.jsx';
 import Pagination from '../../components/ui/Pagination.jsx';
 import { useAuth } from '../../hooks/useAuth.js';
 import {
+  emailAdminReport,
   getAdminPeakTimesReport,
   getAdminSalesReport,
   getAdminVendorPerformanceReport,
@@ -1250,15 +1251,93 @@ export function CorporateReport({ approvalPath = '/admin/corporate-approvals' } 
 
 /* ── MAIN ── */
 
+async function loadReportForPdf({ type, range, token }) {
+  if (!token) throw new Error('Your session is unavailable. Sign in again to export this report.');
+
+  if (type === 'sales') {
+    const response = await getAdminSalesReport({ token, range });
+    if (!response?.success || !response.report?.summary
+      || !Array.isArray(response.report.dailyTrend)
+      || !Array.isArray(response.report.byPaymentMethod)
+      || !Array.isArray(response.report.bySite)) {
+      throw new Error('The sales report response was incomplete. Please retry.');
+    }
+    return response.report;
+  }
+
+  if (type === 'vendors') {
+    const firstPage = await getAdminVendorPerformanceReport({ token, range, page: 1, limit: 50 });
+    if (!firstPage?.success || !firstPage.report?.summary
+      || !Array.isArray(firstPage.report.vendors)
+      || !Array.isArray(firstPage.report.topItems)
+      || !Number.isInteger(firstPage.pagination?.totalPages)) {
+      throw new Error('The vendor performance report response was incomplete. Please retry.');
+    }
+
+    const vendors = [...firstPage.report.vendors];
+    for (let page = 2; page <= firstPage.pagination.totalPages; page += 1) {
+      const response = await getAdminVendorPerformanceReport({ token, range, page, limit: 50 });
+      if (!response?.success || !Array.isArray(response.report?.vendors)) {
+        throw new Error('Could not load all vendor rows for the PDF. Please retry.');
+      }
+      vendors.push(...response.report.vendors);
+    }
+    return { ...firstPage.report, vendors };
+  }
+
+  if (type === 'peak') {
+    const response = await getAdminPeakTimesReport({ token, range });
+    if (!response?.success || !response.report?.summary
+      || !Array.isArray(response.report.byHour)
+      || !Array.isArray(response.report.byWeekday)
+      || !Array.isArray(response.report.heatmap)) {
+      throw new Error('The Peak Times report response was incomplete. Please retry.');
+    }
+    return response.report;
+  }
+
+  if (type === 'corporate') {
+    const response = await getCorporateReport({ token });
+    if (!response?.success || !response.report?.summary
+      || !Array.isArray(response.report.byCostCentre)
+      || !Array.isArray(response.report.byVendor)
+      || !Array.isArray(response.report.upcoming)) {
+      throw new Error('The Corporate report response was incomplete. Please retry.');
+    }
+    return response.report;
+  }
+
+  throw new Error('PDF and email exports are unavailable for this report.');
+}
+
+async function createActiveReportPdf({ type, range, token }) {
+  const report = await loadReportForPdf({ type, range, token });
+  const [pdfModule, brandModule] = await Promise.all([
+    import('./adminReportPdf.js'),
+    import('./adminReportPdfBrand.js'),
+  ]);
+  const logoDataUrl = await brandModule.loadAdminReportLogo();
+  return {
+    pdf: pdfModule.createAdminReportPdf({ type, range, report, logoDataUrl }),
+    download: pdfModule.downloadAdminReportPdf,
+  };
+}
+
 export default function AdminReportsPage() {
   const [tab, setTab] = useState('sales');
   const [range, setRange] = useState('30d');
   const [exporting, setExporting] = useState(false);
   const [exportError, setExportError] = useState('');
+  const [pdfExporting, setPdfExporting] = useState(false);
+  const [emailDialogOpen, setEmailDialogOpen] = useState(false);
+  const [emailRecipient, setEmailRecipient] = useState('');
+  const [emailSending, setEmailSending] = useState(false);
+  const [emailError, setEmailError] = useState('');
+  const [emailSent, setEmailSent] = useState('');
   const { session } = useAuth();
 
   const currentReport = REPORT_TYPES.find((r) => r.id === tab);
-  const exportLiveCorporateReport = async () => {
+  const exportLiveCorporateCsv = async () => {
     if (tab !== 'corporate' || !session?.access_token || exporting) return;
     setExporting(true);
     setExportError('');
@@ -1269,6 +1348,54 @@ export default function AdminReportsPage() {
       setExportError(error.message || 'Could not export the corporate report.');
     } finally {
       setExporting(false);
+    }
+  };
+
+  const exportActiveReportPdf = async () => {
+    if (tab === 'demand' || !session?.access_token || pdfExporting || emailSending) return;
+    setPdfExporting(true);
+    setExportError('');
+    try {
+      const { pdf, download } = await createActiveReportPdf({
+        type: tab,
+        range,
+        token: session.access_token,
+      });
+      download(pdf);
+    } catch (error) {
+      setExportError(error.message || 'Could not create the report PDF.');
+    } finally {
+      setPdfExporting(false);
+    }
+  };
+
+  const openEmailDialog = () => {
+    setEmailError('');
+    setEmailSent('');
+    setEmailDialogOpen(true);
+  };
+
+  const emailActiveReport = async (event) => {
+    event.preventDefault();
+    if (tab === 'demand' || !session?.access_token || emailSending || pdfExporting) return;
+    setEmailSending(true);
+    setEmailError('');
+    setEmailSent('');
+    try {
+      const { pdf } = await createActiveReportPdf({ type: tab, range, token: session.access_token });
+      const response = await emailAdminReport({
+        token: session.access_token,
+        recipient: emailRecipient.trim(),
+        type: tab,
+        range: tab === 'corporate' ? undefined : range,
+        pdfBase64: pdf.base64,
+      });
+      if (!response?.success) throw new Error('The report email could not be confirmed. Please retry.');
+      setEmailSent(`Report PDF sent to ${emailRecipient.trim()}.`);
+    } catch (error) {
+      setEmailError(error.message || 'Could not email the report.');
+    } finally {
+      setEmailSending(false);
     }
   };
 
@@ -1293,36 +1420,46 @@ export default function AdminReportsPage() {
           </p>
         </div>
         <div className="admin-vendors__actions">
-          <button type="button" className="admin-action" disabled title="Scheduling is not available yet.">
+          <button
+            type="button"
+            className="admin-action"
+            onClick={openEmailDialog}
+            disabled={tab === 'demand' || !session?.access_token || emailSending || pdfExporting}
+          >
             <IconMail size={13} stroke={2} />
-            Schedule email
+            Email report
           </button>
-          <button type="button" className="admin-action" disabled title="PDF export is not available yet.">
+          <button
+            type="button"
+            className="admin-action"
+            onClick={exportActiveReportPdf}
+            disabled={tab === 'demand' || !session?.access_token || pdfExporting || emailSending}
+          >
             <IconPrinter size={13} stroke={2} />
-            Print PDF
+            {pdfExporting ? 'Preparing PDF…' : 'Download PDF'}
           </button>
           <button
             type="button"
             className="admin-action admin-action--approve admin-reports__export-button"
-            onClick={exportLiveCorporateReport}
-            disabled={tab !== 'corporate' || exporting}
-            aria-describedby="admin-report-export-help"
+            onClick={exportLiveCorporateCsv}
+            disabled={tab !== 'corporate' || exporting || pdfExporting || emailSending}
+            title="Download the Corporate report as CSV."
           >
             <IconDownload size={13} stroke={2} />
-            {exporting ? 'Exporting…' : 'Export'}
+            {exporting ? 'Exporting…' : 'Export CSV'}
           </button>
         </div>
       </header>
 
       <p className="admin-reports__export-help" id="admin-report-export-help">
         {tab === 'corporate'
-          ? 'Exports the live corporate report and records the export in the audit log. This report is not date-filtered.'
+          ? 'Download or email the live Corporate report as a PDF. The separate CSV export is audit-logged; Corporate data is not date-filtered.'
           : tab === 'sales'
-            ? 'Sales data is live; CSV export is not available for this report yet.'
+            ? 'Download or email a PDF snapshot of the live Sales report for the selected date range.'
             : tab === 'vendors'
-              ? 'Vendor performance data is live; CSV export is not available for this report yet.'
+              ? 'Download or email a PDF snapshot of the live Vendor Performance report for the selected date range.'
               : tab === 'peak'
-                ? 'Peak-times data is live; CSV export is not available for this report yet.'
+                ? 'Download or email a PDF snapshot of the live Peak Times report for the selected date range.'
                 : 'Demand & wastage reporting is unavailable until vendor wastage data is recorded.'}
       </p>
       {exportError && <p className="admin-reports__export-error" role="alert">{exportError}</p>}
@@ -1383,6 +1520,62 @@ export default function AdminReportsPage() {
       </div>
 
       {renderReport()}
+      {emailDialogOpen && (
+        <div className="admin-modal" role="dialog" aria-modal="true" aria-labelledby="admin-report-email-title">
+          <button
+            type="button"
+            className="admin-modal__overlay"
+            aria-label="Close email report dialog"
+            disabled={emailSending}
+            onClick={() => { if (!emailSending) setEmailDialogOpen(false); }}
+          />
+          <form className="admin-modal__card admin-report-email-modal" onSubmit={emailActiveReport}>
+            <header className="admin-modal__head">
+              <div>
+                <h2 className="admin-modal__title" id="admin-report-email-title">Email report PDF</h2>
+                <p className="admin-modal__sub">
+                  Send the {tab === 'corporate' ? 'Corporate' : currentReport?.label} report
+                  {tab !== 'corporate' ? ` for ${REPORT_RANGES.find((item) => item.id === range)?.label}` : ''}
+                  {' '}as a PDF attachment.
+                </p>
+              </div>
+            </header>
+            <div className="admin-modal__body admin-modal__body--single">
+              <div className="admin-modal__left">
+                <label className="admin-modal__field admin-modal__field--full" htmlFor="admin-report-email-recipient">
+                  <span>Recipient email</span>
+                  <input
+                    id="admin-report-email-recipient"
+                    className="admin-input"
+                    type="email"
+                    autoComplete="email"
+                    maxLength={254}
+                    value={emailRecipient}
+                    onChange={(event) => {
+                      setEmailRecipient(event.target.value);
+                      setEmailError('');
+                      setEmailSent('');
+                    }}
+                    required
+                    disabled={emailSending}
+                  />
+                </label>
+              </div>
+            </div>
+            {emailError && <p className="admin-reports__export-error" role="alert">{emailError}</p>}
+            {emailSent && <p className="admin-report-email__success" role="status">{emailSent}</p>}
+            <footer className="admin-modal__foot">
+              <button type="button" className="admin-action" onClick={() => setEmailDialogOpen(false)} disabled={emailSending}>
+                Close
+              </button>
+              <button type="submit" className="admin-action admin-action--approve" disabled={emailSending || !emailRecipient.trim() || !!emailSent}>
+                <IconMail size={13} stroke={2} />
+                {emailSending ? 'Sending…' : 'Send report'}
+              </button>
+            </footer>
+          </form>
+        </div>
+      )}
     </div>
   );
 }

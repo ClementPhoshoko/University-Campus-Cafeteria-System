@@ -33,6 +33,8 @@ import {
 import { getAdminSalesReport } from '../controllers/adminSalesReportController.js';
 import { getAdminVendorPerformanceReport } from '../controllers/adminVendorPerformanceReportController.js';
 import { getAdminPeakTimesReport } from '../controllers/adminPeakTimesReportController.js';
+import { emailAdminReport } from '../controllers/adminReportEmailController.js';
+import { rateLimit } from '../middleware/rateLimit.js';
 
 const adminRouter = Router();
 
@@ -64,6 +66,11 @@ adminRouter.get('/admin/complaints', listAdminComplaints);
 adminRouter.get('/admin/reports/sales', getAdminSalesReport);
 adminRouter.get('/admin/reports/vendors', getAdminVendorPerformanceReport);
 adminRouter.get('/admin/reports/peaks', getAdminPeakTimesReport);
+adminRouter.post('/admin/reports/email', rateLimit({
+  windowMs: 60 * 1000,
+  max: 5,
+  keyPrefix: 'admin-report-email:',
+}), emailAdminReport);
 adminRouter.get('/admin/support-agents', listSupportAgents);
 adminRouter.get('/admin/complaints/:caseId', getAdminComplaint);
 adminRouter.patch('/admin/complaints/:caseId', updateAdminComplaint);

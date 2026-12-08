@@ -32,3 +32,12 @@ export function getAdminPeakTimesReport({ token, range = '30d', signal } = {}) {
     cache: 'no-store',
   });
 }
+
+export function emailAdminReport({ token, recipient, type, range, pdfBase64, signal } = {}) {
+  return apiRequest('/admin/reports/email', {
+    method: 'POST',
+    token,
+    signal,
+    body: { recipient, type, range, pdfBase64 },
+  });
+}
