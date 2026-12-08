@@ -50,6 +50,13 @@ import {
 import { exportCorporateReport, getCorporateReport } from '../../services/corporateApi.js';
 import { downloadCsvFile } from '../../utils/downloadCsv.js';
 import {
+  ADMIN_CHART_TOOLTIP_BAR_CURSOR,
+  ADMIN_CHART_TOOLTIP_CONTENT_STYLE,
+  ADMIN_CHART_TOOLTIP_ITEM_STYLE,
+  ADMIN_CHART_TOOLTIP_LABEL_STYLE,
+  ADMIN_CHART_TOOLTIP_LINE_CURSOR,
+} from './adminChartTooltipStyles.js';
+import {
   REPORT_TYPES,
   REPORT_RANGES,
   formatCurrency,
@@ -366,12 +373,10 @@ function SalesReport({ range, token }) {
                     <Tooltip
                       labelFormatter={(value) => formatSalesDay(value)}
                       formatter={(value, name) => [name === 'Net collected' ? formatCurrency(value) : value, name]}
-                      contentStyle={{
-                        background: 'rgba(255,255,255,0.96)',
-                        border: '1px solid #E4F2FF',
-                        borderRadius: 8,
-                        fontSize: 12,
-                      }}
+                      contentStyle={ADMIN_CHART_TOOLTIP_CONTENT_STYLE}
+                      labelStyle={ADMIN_CHART_TOOLTIP_LABEL_STYLE}
+                      itemStyle={ADMIN_CHART_TOOLTIP_ITEM_STYLE}
+                      cursor={ADMIN_CHART_TOOLTIP_LINE_CURSOR}
                     />
                     <Area yAxisId="sales" type="monotone" dataKey="netCollected" stroke="#0A8CFF" strokeWidth={2.5} fill="url(#reportSalesFill)" name="Net collected" />
                     <Line yAxisId="orders" type="monotone" dataKey="orders" stroke="#22A559" strokeWidth={2} dot={{ r: 3 }} name="Orders placed" />
@@ -397,12 +402,9 @@ function SalesReport({ range, token }) {
                       </Pie>
                       <Tooltip
                         formatter={(value, name) => [formatCurrency(value), name]}
-                        contentStyle={{
-                          background: 'rgba(255,255,255,0.96)',
-                          border: '1px solid #E4F2FF',
-                          borderRadius: 8,
-                          fontSize: 12,
-                        }}
+                        contentStyle={ADMIN_CHART_TOOLTIP_CONTENT_STYLE}
+                        labelStyle={ADMIN_CHART_TOOLTIP_LABEL_STYLE}
+                        itemStyle={ADMIN_CHART_TOOLTIP_ITEM_STYLE}
                       />
                     </PieChart>
                   </ResponsiveContainer>
@@ -994,17 +996,10 @@ function PeakReport({ range, token }) {
                   <Tooltip
                     labelFormatter={(weekday) => WEEKDAYS[weekday - 1]}
                     formatter={(value) => [`${Number(value).toFixed(2)} orders`, 'Daily average']}
-                    cursor={{ fill: 'rgba(10,140,255,0.14)' }}
-                    contentStyle={{
-                      background: 'rgba(18,34,52,0.97)',
-                      border: '1px solid rgba(10,140,255,0.62)',
-                      borderRadius: 8,
-                      fontSize: 12,
-                      color: '#F8FAFC',
-                      boxShadow: '0 10px 24px rgba(8,20,34,0.24)',
-                    }}
-                    labelStyle={{ color: '#F8FAFC', fontWeight: 700, marginBottom: 4 }}
-                    itemStyle={{ color: '#BFE3FF', fontWeight: 600 }}
+                    cursor={ADMIN_CHART_TOOLTIP_BAR_CURSOR}
+                    contentStyle={ADMIN_CHART_TOOLTIP_CONTENT_STYLE}
+                    labelStyle={ADMIN_CHART_TOOLTIP_LABEL_STYLE}
+                    itemStyle={ADMIN_CHART_TOOLTIP_ITEM_STYLE}
                   />
                   <Bar dataKey="averageOrders" fill="#0A8CFF" radius={[6, 6, 0, 0]} name="Average orders" />
                 </BarChart>
@@ -1029,12 +1024,10 @@ function PeakReport({ range, token }) {
                   <YAxis stroke="#98A3AF" fontSize={11} tickLine={false} axisLine={false} />
                   <Tooltip
                     formatter={(value) => [`${Number(value).toFixed(2)} orders per day`, 'Hourly average']}
-                    contentStyle={{
-                      background: 'rgba(255,255,255,0.96)',
-                      border: '1px solid #E4F2FF',
-                      borderRadius: 8,
-                      fontSize: 12,
-                    }}
+                    contentStyle={ADMIN_CHART_TOOLTIP_CONTENT_STYLE}
+                    labelStyle={ADMIN_CHART_TOOLTIP_LABEL_STYLE}
+                    itemStyle={ADMIN_CHART_TOOLTIP_ITEM_STYLE}
+                    cursor={ADMIN_CHART_TOOLTIP_LINE_CURSOR}
                   />
                   <Area type="monotone" dataKey="averageOrders" stroke="#0A8CFF" strokeWidth={2.5} fill="url(#peakAreaFill)" name="Average orders" />
                 </AreaChart>

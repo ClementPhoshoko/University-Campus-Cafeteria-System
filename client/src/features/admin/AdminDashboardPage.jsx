@@ -28,6 +28,13 @@ import {
 } from 'recharts';
 import { Link } from 'react-router-dom';
 import {
+  ADMIN_CHART_TOOLTIP_BAR_CURSOR,
+  ADMIN_CHART_TOOLTIP_CONTENT_STYLE,
+  ADMIN_CHART_TOOLTIP_ITEM_STYLE,
+  ADMIN_CHART_TOOLTIP_LABEL_STYLE,
+  ADMIN_CHART_TOOLTIP_LINE_CURSOR,
+} from './adminChartTooltipStyles.js';
+import {
   KPIS,
   ORDER_VOLUME_TREND,
   ORDER_STATUS_BREAKDOWN,
@@ -315,14 +322,10 @@ export default function AdminDashboardPage() {
                 <XAxis dataKey="day" stroke="var(--color-text-tertiary)" fontSize={11} tickLine={false} axisLine={false} />
                 <YAxis stroke="var(--color-text-tertiary)" fontSize={11} tickLine={false} axisLine={false} width={48} />
                 <Tooltip
-                  contentStyle={{
-                    background: 'var(--color-surface-raised)',
-                    border: '1px solid var(--color-border-default)',
-                    borderRadius: 'var(--radius-md)',
-                    fontSize: 12,
-                    boxShadow: 'var(--elevation-md)',
-                  }}
-                  labelStyle={{ color: 'var(--color-text-primary)', fontWeight: 600 }}
+                  contentStyle={ADMIN_CHART_TOOLTIP_CONTENT_STYLE}
+                  labelStyle={ADMIN_CHART_TOOLTIP_LABEL_STYLE}
+                  itemStyle={ADMIN_CHART_TOOLTIP_ITEM_STYLE}
+                  cursor={ADMIN_CHART_TOOLTIP_LINE_CURSOR}
                 />
                 <Area type="monotone" dataKey="orders" stroke="var(--color-action-primary)" strokeWidth={2.5} fill="url(#adminOrdersFill)" name="Orders" />
                 <Area type="monotone" dataKey="revenue" stroke="var(--success-500)" strokeWidth={2} fill="url(#adminRevenueFill)" name="Revenue (R)" />
@@ -447,15 +450,10 @@ export default function AdminDashboardPage() {
                   width={100}
                 />
                 <Tooltip
-                  contentStyle={{
-                    background: 'var(--color-surface-raised)',
-                    border: '1px solid var(--color-border-default)',
-                    borderRadius: 'var(--radius-md)',
-                    fontSize: 12,
-                    boxShadow: 'var(--elevation-md)',
-                  }}
-                  labelStyle={{ color: 'var(--color-text-primary)', fontWeight: 600 }}
-                  cursor={{ fill: 'var(--color-bg-secondary)', radius: 4 }}
+                  contentStyle={ADMIN_CHART_TOOLTIP_CONTENT_STYLE}
+                  labelStyle={ADMIN_CHART_TOOLTIP_LABEL_STYLE}
+                  itemStyle={ADMIN_CHART_TOOLTIP_ITEM_STYLE}
+                  cursor={ADMIN_CHART_TOOLTIP_BAR_CURSOR}
                 />
                 <Bar dataKey="orders" fill="url(#vendorOrdersGrad)" radius={[0, 4, 4, 0]} barSize={12} />
                 <Bar dataKey="revenue" fill="url(#vendorRevenueGrad)" radius={[0, 4, 4, 0]} barSize={12} />
