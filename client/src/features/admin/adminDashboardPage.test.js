@@ -25,3 +25,14 @@ test('dashboard range controls match supported report ranges and expose panel re
   assert.match(source, /admin-dashboard__message/);
   assert.match(source, /controller\.signal/);
 });
+
+test('dashboard empty states use the supplied illustration and descriptive copy', async () => {
+  const source = await readFile(new URL('./AdminDashboardPage.jsx', import.meta.url), 'utf8');
+
+  assert.match(source, /not_connected_avatar\.webp/);
+  assert.match(source, /admin-dashboard__empty-avatar/);
+  assert.match(source, /<h3>\{title\}<\/h3>/);
+  assert.match(source, /<p>\{description\}<\/p>/);
+  assert.match(source, /title="No orders yet"/);
+  assert.match(source, /title="You're all caught up"/);
+});

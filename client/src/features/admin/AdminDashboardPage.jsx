@@ -38,6 +38,7 @@ import {
   getAdminSalesReport,
   getAdminVendorPerformanceReport,
 } from '../../services/adminReportsApi.js';
+import notConnectedAvatar from '../../assets/avatars/not_connected_avatar.webp';
 import {
   ADMIN_CHART_TOOLTIP_BAR_CURSOR,
   ADMIN_CHART_TOOLTIP_CONTENT_STYLE,
@@ -214,10 +215,20 @@ function KpiItem({ id, label, value, sub, loading, error, retry, tone }) {
   );
 }
 
-function SectionMessage({ message, retry, empty = false }) {
+function SectionMessage({ message, retry, empty = false, title, description }) {
   return (
     <div className={`admin-dashboard__message${empty ? ' admin-dashboard__message--empty' : ''}`} role={empty ? undefined : 'alert'}>
-      <span>{message}</span>
+      {empty ? (
+        <>
+          <img src={notConnectedAvatar} alt="" className="admin-dashboard__empty-avatar" />
+          <div className="admin-dashboard__empty-copy">
+            <h3>{title}</h3>
+            <p>{description}</p>
+          </div>
+        </>
+      ) : (
+        <span>{message}</span>
+      )}
       {!empty && retry && (
         <button type="button" className="admin-dashboard__retry" onClick={retry}>
           <IconRefresh size={14} stroke={1.8} />
@@ -623,7 +634,11 @@ export default function AdminDashboardPage() {
             {sales.loading && <ChartSkeleton />}
             {sales.error && <SectionMessage message={sales.error} retry={sales.retry} />}
             {sales.data && trend.length === 0 && (
-              <SectionMessage message="No order activity in this date range." empty />
+              <SectionMessage
+                empty
+                title="No orders yet"
+                description={`Orders placed during ${selectedRange.toLowerCase()} will appear in this trend.`}
+              />
             )}
             {sales.data && trend.length > 0 && (
               <ResponsiveContainer width="100%" height={220}>
@@ -714,7 +729,11 @@ export default function AdminDashboardPage() {
               {statuses.loading && <Skeleton className="admin-dashboard__pie-skeleton" />}
               {statuses.error && <SectionMessage message={statuses.error} retry={statuses.retry} />}
               {statuses.data && totalStatusOrders === 0 && (
-                <SectionMessage message="No orders in this date range." empty />
+                <SectionMessage
+                  empty
+                  title="No order statuses to show"
+                  description={`Personal ZAR orders from ${selectedRange.toLowerCase()} will be grouped here.`}
+                />
               )}
               {statuses.data && totalStatusOrders > 0 && (
                 <>
@@ -800,7 +819,11 @@ export default function AdminDashboardPage() {
               <SectionMessage message={vendorPerformance.error} retry={vendorPerformance.retry} />
             )}
             {vendorPerformance.data && vendorPerformance.data.vendors.length === 0 && (
-              <SectionMessage message="No vendor order activity in this date range." empty />
+              <SectionMessage
+                empty
+                title="No vendor orders yet"
+                description={`Vendor rankings will appear when orders enter vendor workflow during ${selectedRange.toLowerCase()}.`}
+              />
             )}
             {vendorPerformance.data && vendorPerformance.data.vendors.length > 0 && (
               <ResponsiveContainer width="100%" height={210}>
@@ -862,7 +885,11 @@ export default function AdminDashboardPage() {
               {activity.loading && <ListSkeleton rows={4} />}
               {activity.error && <SectionMessage message={activity.error} retry={activity.retry} />}
               {activity.data && activity.data.logs.length === 0 && (
-                <SectionMessage message="No recent admin changes." empty />
+                <SectionMessage
+                  empty
+                  title="No recent admin activity"
+                  description="Administrative changes will appear here when platform data is updated."
+                />
               )}
               {activity.data && activity.data.logs.length > 0 && (
                 <ul className="admin-activity-list">
@@ -906,7 +933,15 @@ export default function AdminDashboardPage() {
                   <tr><td colSpan="5"><SectionMessage message={vendors.error} retry={vendors.retry} /></td></tr>
                 )}
                 {vendors.data && vendors.data.vendors.length === 0 && (
-                  <tr><td colSpan="5"><SectionMessage message="No approved vendors are available." empty /></td></tr>
+                  <tr>
+                    <td colSpan="5">
+                      <SectionMessage
+                        empty
+                        title="No approved cafeterias yet"
+                        description="Approved vendors and their service status will appear here."
+                      />
+                    </td>
+                  </tr>
                 )}
                 {vendors.data?.vendors.map((vendor) => (
                   <VendorRow
@@ -940,7 +975,11 @@ export default function AdminDashboardPage() {
                 <SectionMessage message={failedPayments.error} retry={failedPayments.retry} />
               )}
               {failedPayments.data && failedPayments.data.payments.length === 0 && (
-                <SectionMessage message="No failed payments in this date range." empty />
+                <SectionMessage
+                  empty
+                  title="No payment issues"
+                  description={`Failed payments from ${selectedRange.toLowerCase()} will appear here if they occur.`}
+                />
               )}
               {failedPayments.data && failedPayments.data.payments.length > 0 && (
                 <ul className="admin-failed-list">
@@ -975,7 +1014,11 @@ export default function AdminDashboardPage() {
               {approvals.loading && <ListSkeleton rows={3} />}
               {approvals.error && <SectionMessage message={approvals.error} retry={approvals.retry} />}
               {approvals.data && approvals.data.approvals.length === 0 && (
-                <SectionMessage message="No vendor approvals are waiting." empty />
+                <SectionMessage
+                  empty
+                  title="You're all caught up"
+                  description="New vendor applications will appear here when they need review."
+                />
               )}
               {approvals.data && approvals.data.approvals.length > 0 && (
                 <ul className="admin-pending-list">

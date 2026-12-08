@@ -1008,7 +1008,30 @@
 }
 
 .admin-dashboard__message--empty {
-  min-height: 100px;
+  min-height: 140px;
+  gap: var(--space-2);
+}
+
+.admin-dashboard__empty-avatar {
+  display: block;
+  width: 68px;
+  height: 36px;
+  object-fit: contain;
+}
+
+.admin-dashboard__empty-copy h3 {
+  margin: 0;
+  color: var(--color-text-primary);
+  font-size: 0.78rem;
+  font-weight: var(--font-weight-semibold);
+}
+
+.admin-dashboard__empty-copy p {
+  max-width: 36ch;
+  margin: 4px 0 0;
+  color: var(--color-text-secondary);
+  font-size: 0.72rem;
+  line-height: 1.45;
 }
 
 .admin-dashboard__retry {
