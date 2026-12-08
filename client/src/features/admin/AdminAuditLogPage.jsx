@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { IconActivity, IconAlertTriangle, IconCheck, IconChevronDown, IconCircleCheck, IconClock, IconDownload, IconFileText, IconFilter, IconLoader2, IconRefresh, IconSearch, IconWorld } from '@tabler/icons-react';
+import { IconActivity, IconAlertTriangle, IconCheck, IconChevronDown, IconCircleCheck, IconClock, IconDownload, IconFileText, IconLoader2, IconRefresh, IconSearch, IconWorld } from '@tabler/icons-react';
 import Pagination from '../../components/ui/Pagination.jsx';
 import Skeleton from '../../components/ui/Skeleton.jsx';
 import { exportAuditLogs, listAuditLogs } from '../../services/adminApi.js';
@@ -190,7 +190,6 @@ export default function AdminAuditLogPage() {
   const [category, setCategory] = useState('');
   const [dateFrom, setDateFrom] = useState('');
   const [dateTo, setDateTo] = useState('');
-  const [showFilters, setShowFilters] = useState(false);
   const [resourceDropdownOpen, setResourceDropdownOpen] = useState(false);
   const [actionDropdownOpen, setActionDropdownOpen] = useState(false);
   const [categoryDropdownOpen, setCategoryDropdownOpen] = useState(false);
@@ -251,7 +250,7 @@ export default function AdminAuditLogPage() {
   const selectedResource = RESOURCE_OPTIONS.find((o) => o.id === resource);
   const selectedAction = ACTION_OPTIONS.find((o) => o.id === action);
   const selectedCategory = CATEGORY_OPTIONS.find((o) => o.id === category);
-  const hasActiveFilters = resource || action || category || dateFrom || dateTo;
+  const hasActiveFilters = query || resource || action || category || dateFrom || dateTo;
   const exportLogs = async () => {
     if (exporting || loading || !token || !pagination.total) return;
     setExporting(true);
@@ -306,12 +305,12 @@ export default function AdminAuditLogPage() {
         <StatTile label="Deletes" value={actionCounts.DELETE || 0} icon={IconAlertTriangle} loading={loading} />
       </section>
 
-      <div className="admin-orders__filters">
-        <div className="admin-vendors__search admin-orders__search">
+      <div className="admin-orders__filters admin-audit__filters" role="group" aria-label="Search and filter audit logs">
+        <label className="admin-vendors__search admin-orders__search admin-audit__search">
           <IconSearch size={16} />
-          <input type="search" maxLength={100} placeholder="Search action, table, record or reason..." value={query} onChange={(e) => setQuery(e.target.value)} />
-        </div>
-        <div className="admin-orders__resource-select-wrapper">
+          <input type="search" maxLength={100} aria-label="Search audit logs" placeholder="Search action, table, record or reason..." value={query} onChange={(e) => setQuery(e.target.value)} />
+        </label>
+        <div className="admin-orders__resource-select-wrapper admin-audit__select">
           <button type="button" className="admin-orders__vendor-select" onClick={() => setResourceDropdownOpen(!resourceDropdownOpen)} aria-label="Filter by resource">
             {selectedResource?.label || 'All resources'}
             <IconChevronDown size={14} stroke={2} />
@@ -326,7 +325,7 @@ export default function AdminAuditLogPage() {
             </div>
           )}
         </div>
-        <div className="admin-orders__action-select-wrapper">
+        <div className="admin-orders__action-select-wrapper admin-audit__select">
           <button type="button" className="admin-orders__vendor-select" onClick={() => setActionDropdownOpen(!actionDropdownOpen)} aria-label="Filter by action">
             {selectedAction?.label || 'All actions'}
             <IconChevronDown size={14} stroke={2} />
@@ -341,37 +340,35 @@ export default function AdminAuditLogPage() {
             </div>
           )}
         </div>
-        <button type="button" className={`admin-action ${showFilters ? 'admin-action--active' : ''}`} onClick={() => setShowFilters((prev) => !prev)}><IconFilter size={13} /> Filters {hasActiveFilters ? '(active)' : ''}</button>
-      </div>
-
-      {showFilters && (
-        <div className="admin-orders__filters" style={{ gap: 12, padding: '12px 16px' }}>
-          <div className="admin-orders__category-select-wrapper">
-            <button type="button" className="admin-orders__vendor-select" onClick={() => setCategoryDropdownOpen(!categoryDropdownOpen)} aria-label="Filter by category">
-              {selectedCategory?.label || 'All categories'}
-              <IconChevronDown size={14} stroke={2} />
-            </button>
-            {categoryDropdownOpen && (
-              <div className="admin-orders__vendor-select-dropdown">
-                {CATEGORY_OPTIONS.map((option) => (
-                  <button key={option.id} type="button" className={`admin-orders__vendor-select-option${category === option.id ? ' admin-orders__vendor-select-option--active' : ''}`} onClick={() => { setCategory(option.id); setCategoryDropdownOpen(false); }}>
-                    {option.label}
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
-          <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: '0.78rem', color: 'var(--color-text-secondary)' }}>
-            From
-            <input type="date" className="admin-input" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} style={{ padding: '6px 8px', fontSize: '0.78rem' }} />
-          </label>
-          <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: '0.78rem', color: 'var(--color-text-secondary)' }}>
-            To
-            <input type="date" className="admin-input" value={dateTo} onChange={(e) => setDateTo(e.target.value)} style={{ padding: '6px 8px', fontSize: '0.78rem' }} />
-          </label>
-          {hasActiveFilters && <button type="button" className="admin-action--ghost" onClick={() => { setQuery(''); setResource(''); setAction(''); setCategory(''); setDateFrom(''); setDateTo(''); }}>Clear all</button>}
+        <div className="admin-orders__category-select-wrapper admin-audit__select">
+          <button type="button" className="admin-orders__vendor-select" onClick={() => setCategoryDropdownOpen(!categoryDropdownOpen)} aria-label="Filter by category">
+            {selectedCategory?.label || 'All categories'}
+            <IconChevronDown size={14} stroke={2} />
+          </button>
+          {categoryDropdownOpen && (
+            <div className="admin-orders__vendor-select-dropdown">
+              {CATEGORY_OPTIONS.map((option) => (
+                <button key={option.id} type="button" className={`admin-orders__vendor-select-option${category === option.id ? ' admin-orders__vendor-select-option--active' : ''}`} onClick={() => { setCategory(option.id); setCategoryDropdownOpen(false); }}>
+                  {option.label}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
-      )}
+        <label className="admin-audit__date-field">
+          <span>From</span>
+          <input type="date" className="admin-input" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} aria-label="From date" />
+        </label>
+        <label className="admin-audit__date-field">
+          <span>To</span>
+          <input type="date" className="admin-input" value={dateTo} onChange={(e) => setDateTo(e.target.value)} aria-label="To date" />
+        </label>
+        {hasActiveFilters && (
+          <button type="button" className="admin-action admin-action--ghost admin-audit__clear" onClick={() => { setQuery(''); setResource(''); setAction(''); setCategory(''); setDateFrom(''); setDateTo(''); }}>
+            Clear filters
+          </button>
+        )}
+      </div>
 
       {loading ? <AuditLogSkeleton /> : error ? <div className="admin-empty"><img src={emptyStateAvatar} alt="" className="admin-empty__avatar" /><h3>Could not load audit logs</h3><p>{error}</p><button type="button" className="admin-action--ghost" onClick={() => setPage(1)}>Try again</button></div> : logs.length ? <><section className="admin-card admin-card--full"><header className="admin-card__head"><div><span className="admin-card__eyebrow">Activity stream</span><h3 className="admin-card__title">Audit trail</h3></div><span className="admin-card__chip"><IconCircleCheck size={13} /> Database records</span></header><ul className="admin-audit-list">{logs.map((entry, index) => <AuditEntry key={entry.id} entry={entry} isLast={index === logs.length - 1} />)}</ul></section><Pagination currentPage={page} totalPages={pagination.totalPages || 1} totalItems={pagination.total || logs.length} itemsPerPage={pagination.limit || 25} label="events" onPageChange={setPage} /></> : <div className="admin-empty"><img src={emptyStateAvatar} alt="" className="admin-empty__avatar" /><h3>No audit entries found</h3><p>There are no events matching the selected filters.</p><button type="button" className="admin-action--ghost" onClick={() => { setQuery(''); setResource(''); setAction(''); setCategory(''); setDateFrom(''); setDateTo(''); }}>Clear filters</button></div>}
     </div>

@@ -14,3 +14,16 @@ test('Audit Logs uses the shared Skeleton placeholder pattern instead of a gener
   assert.match(source, /role="status" aria-busy="true"/);
   assert.doesNotMatch(source, /loading \? <div className="admin-vendor-detail"><SkeletonTable/);
 });
+
+test('Audit log search and all filters share one responsive filter bar', async () => {
+  const source = await readFile(
+    new URL('./AdminAuditLogPage.jsx', import.meta.url),
+    'utf8',
+  );
+
+  assert.match(source, /className="admin-orders__filters admin-audit__filters"/);
+  assert.match(source, /className="admin-audit__date-field"/);
+  assert.match(source, /aria-label="From date"/);
+  assert.match(source, /aria-label="To date"/);
+  assert.doesNotMatch(source, /showFilters|setShowFilters|IconFilter/);
+});
