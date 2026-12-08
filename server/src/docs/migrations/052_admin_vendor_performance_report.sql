@@ -274,8 +274,10 @@ begin
       select jsonb_agg(jsonb_build_object(
         'name', items.name,
         'vendor', items.vendor,
+        'vendor_id', items.vendor_id,
         'units', items.units,
-        'orders', items.orders
+        'orders', items.orders,
+        'logo_url', vendors.logo_url
       ) order by items.units desc, items.name asc, items.vendor asc, items.vendor_id asc)
       from (
         select *
@@ -283,6 +285,7 @@ begin
         order by units desc, name asc, vendor asc, vendor_id asc
         limit 5
       ) items
+      join public.vendors vendors on vendors.id = items.vendor_id
     ), '[]'::jsonb),
     'totalVendors', (select count(*)::integer from vendor_totals)
   )
