@@ -7989,9 +7989,14 @@ select.admin-input {
 }
 
 .corporate-report-skeleton__table { width: 100%; min-width: 0; }
-.corporate-report-skeleton__table .skeleton--stat { padding: 0; border: 0; background: transparent; }
+.corporate-report-skeleton__table .admin-table { table-layout: fixed; }
+.corporate-report-skeleton__code { width: 54px; height: 12px; }
+.corporate-report-skeleton__department { width: 78%; height: 12px; }
 .corporate-report-skeleton__orders { width: 38px; height: 11px; }
 .corporate-report-skeleton__revenue { width: 78px; max-width: 100%; height: 12px; }
+.corporate-report-skeleton__share { display: grid; width: min(80px, 100%); gap: 5px; }
+.corporate-report-skeleton__share-bar { width: 100%; height: 6px; }
+.corporate-report-skeleton__share-value { width: 28px; height: 9px; }
 .corporate-report-skeleton__event-icon { width: 18px; height: 18px; border-radius: var(--radius-sm); }
 .corporate-report-skeleton__event-name { width: 158px; max-width: 46vw; height: 13px; }
 .corporate-report-skeleton__cost-centre { width: 78px; height: 20px; border-radius: var(--radius-full); }

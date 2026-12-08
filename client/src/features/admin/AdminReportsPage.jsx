@@ -39,7 +39,6 @@ import {
   ComposedChart,
 } from 'recharts';
 import Skeleton from '../../components/ui/Skeleton.jsx';
-import SkeletonTable from '../../components/ui/SkeletonTable.jsx';
 import Pagination from '../../components/ui/Pagination.jsx';
 import { useAuth } from '../../hooks/useAuth.js';
 import {
@@ -174,7 +173,33 @@ function CorporateReportSkeleton() {
           <section className="admin-card">
             <SectionHeader eyebrow="Cost centre" title="Top business units" />
             <div className="corporate-report-skeleton__table">
-              <SkeletonTable rows={4} columns={5} />
+              <table className="admin-table">
+                <thead>
+                  <tr>
+                    <th>Code</th>
+                    <th>Department</th>
+                    <th>Orders</th>
+                    <th>Revenue</th>
+                    <th>Share</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {Array.from({ length: 4 }, (_, row) => (
+                    <tr key={row}>
+                      <td><Skeleton className="corporate-report-skeleton__code" /></td>
+                      <td><Skeleton className="corporate-report-skeleton__department" /></td>
+                      <td><Skeleton className="corporate-report-skeleton__orders" /></td>
+                      <td><Skeleton className="corporate-report-skeleton__revenue" /></td>
+                      <td>
+                        <span className="corporate-report-skeleton__share">
+                          <Skeleton className="corporate-report-skeleton__share-bar" />
+                          <Skeleton className="corporate-report-skeleton__share-value" />
+                        </span>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </div>
           </section>
 
@@ -1044,28 +1069,49 @@ function PeakReport({ range, token }) {
 
 export function CorporateReport({ approvalPath = '/admin/corporate-approvals' } = {}) {
   const navigate = useNavigate();
-  const { session } = useAuth();
+  const { session, initialized } = useAuth();
   const token = session?.access_token;
   const [report, setReport] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [retry, setRetry] = useState(0);
 
   useEffect(() => {
-    if (!token) {
-      setLoading(false);
-      return undefined;
-    }
+    if (!initialized) return undefined;
+
     const controller = new AbortController();
     setLoading(true);
     setError('');
+    setReport(null);
+
+    if (!token) {
+      setError('Your session is unavailable. Sign in again to view this report.');
+      setLoading(false);
+      return () => controller.abort();
+    }
+
     getCorporateReport({ token, signal: controller.signal })
-      .then((response) => setReport(response?.report || null))
-      .catch((err) => {
-        if (err.name !== 'AbortError') setError(err.message || 'Could not load the corporate report.');
+      .then((response) => {
+        if (controller.signal.aborted) return;
+        if (!response?.success
+          || !response.report?.summary
+          || !Array.isArray(response.report.byCostCentre)
+          || !Array.isArray(response.report.byVendor)
+          || !Array.isArray(response.report.upcoming)) {
+          throw new Error('The corporate report response was incomplete. Please retry.');
+        }
+        setReport(response.report);
       })
-      .finally(() => setLoading(false));
+      .catch((err) => {
+        if (!controller.signal.aborted && err.name !== 'AbortError') {
+          setError(err.message || 'Could not load the corporate report.');
+        }
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setLoading(false);
+      });
     return () => controller.abort();
-  }, [token]);
+  }, [initialized, retry, token]);
 
   if (loading) {
     return <CorporateReportSkeleton />;
@@ -1073,9 +1119,12 @@ export function CorporateReport({ approvalPath = '/admin/corporate-approvals' } 
 
   if (error) {
     return (
-      <section className="admin-card">
-        <p className="admin-report-section__sub" role="alert">{error}</p>
-      </section>
+      <div className="admin-sales-report__error" role="alert">
+        <p>{error}</p>
+        <button type="button" className="admin-action" onClick={() => setRetry((value) => value + 1)}>
+          Retry
+        </button>
+      </div>
     );
   }
 
