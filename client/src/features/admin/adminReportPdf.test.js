@@ -64,12 +64,17 @@ test('live Admin report types generate valid downloadable PDF attachments', () =
   for (const { type, report } of REPORTS) {
     const pdf = createAdminReportPdf({ type, range: '7d', report, logoDataUrl: LOGO_DATA_URL });
     const decoded = Buffer.from(pdf.base64, 'base64');
+    const pdfText = decoded.toString('latin1');
 
     assert.equal(pdf.blob.type, 'application/pdf');
     assert.match(pdf.fileName, new RegExp(`-${type}-report-\\d{4}-\\d{2}-\\d{2}\\.pdf$`));
     assert.equal(decoded.subarray(0, 5).toString('ascii'), '%PDF-');
     assert.ok(decoded.length > 1000);
-    assert.ok(decoded.toString('latin1').includes('Merchant Munchies'));
+    assert.ok(pdfText.includes('Merchant Munchies'));
+    assert.ok(pdfText.includes('INTERNAL ADMIN REPORT'));
+    if (type === 'peak') {
+      assert.ok((pdfText.match(/INTERNAL ADMIN REPORT/g) || []).length > 1);
+    }
   }
 });
 

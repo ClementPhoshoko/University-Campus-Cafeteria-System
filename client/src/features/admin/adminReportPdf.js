@@ -234,6 +234,35 @@ function toBase64(arrayBuffer) {
   return btoa(binary);
 }
 
+function drawReportHeader(doc, { logoDataUrl, title, rangeLabel, generatedAt }) {
+  const pageWidth = doc.internal.pageSize.getWidth();
+
+  doc.addImage(logoDataUrl, 'PNG', 12, 8, 20, 17);
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(14);
+  doc.setTextColor(20, 42, 64);
+  doc.text('Merchant Munchies', 36, 15);
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(8);
+  doc.setTextColor(90, 105, 120);
+  doc.text('Good Food • Less Queue • More You', 36, 22);
+
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(7);
+  doc.setTextColor(10, 140, 255);
+  doc.text('INTERNAL ADMIN REPORT', pageWidth - 12, 10, { align: 'right' });
+  doc.setFontSize(11);
+  doc.setTextColor(20, 42, 64);
+  doc.text(title, pageWidth - 12, 17, { align: 'right' });
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(8);
+  doc.setTextColor(90, 105, 120);
+  doc.text(rangeLabel, pageWidth - 12, 23, { align: 'right' });
+  doc.text(`Generated ${generatedAt} SAST`, pageWidth - 12, 29, { align: 'right' });
+  doc.setDrawColor(220, 229, 236);
+  doc.line(12, 34, pageWidth - 12, 34);
+}
+
 export function createAdminReportPdf({ type, range, report, logoDataUrl }) {
   if (typeof type !== 'string' || !Object.prototype.hasOwnProperty.call(REPORT_TITLES, type)) {
     throw new Error('PDF export is not available for this report.');
@@ -258,37 +287,15 @@ export function createAdminReportPdf({ type, range, report, logoDataUrl }) {
     : report.range?.label || RANGE_LABELS[range] || 'Selected date range';
 
   doc.setProperties({ title: REPORT_TITLES[type], subject: rangeLabel, creator: 'Merchant Munchies Admin' });
-  doc.addImage(logoDataUrl, 'PNG', 12, 8, 20, 17);
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(14);
-  doc.setTextColor(20, 42, 64);
-  doc.text('Merchant Munchies', 36, 15);
-  doc.setFont('helvetica', 'normal');
-  doc.setFontSize(8);
-  doc.setTextColor(90, 105, 120);
-  doc.text('Good Food • Less Queue • More You', 36, 22);
-
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(7);
-  doc.setTextColor(10, 140, 255);
-  doc.text('INTERNAL ADMIN REPORT', pageWidth - 12, 10, { align: 'right' });
-  doc.setFontSize(11);
-  doc.setTextColor(20, 42, 64);
-  doc.text(REPORT_TITLES[type], pageWidth - 12, 17, { align: 'right' });
-  doc.setFont('helvetica', 'normal');
-  doc.setFontSize(8);
-  doc.setTextColor(90, 105, 120);
-  doc.text(rangeLabel, pageWidth - 12, 23, { align: 'right' });
-  doc.text(`Generated ${generatedAt} SAST`, pageWidth - 12, 29, { align: 'right' });
-  doc.setDrawColor(220, 229, 236);
-  doc.line(12, 34, pageWidth - 12, 34);
+  const header = { logoDataUrl, title: REPORT_TITLES[type], rangeLabel, generatedAt };
+  drawReportHeader(doc, header);
 
   let startY = 42;
   const sections = reportSections(type, report);
   for (const section of sections) {
     if (startY + 18 > pageHeight - 12) {
       doc.addPage();
-      startY = 16;
+      startY = 42;
     }
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(10);
@@ -298,12 +305,17 @@ export function createAdminReportPdf({ type, range, report, logoDataUrl }) {
       head: [section.columns],
       body: section.rows.length ? section.rows : [emptyRow(section.columns.length)],
       startY: startY + 3,
-      margin: { left: 12, right: 12 },
+      margin: { top: 42, left: 12, right: 12, bottom: 15 },
       theme: 'grid',
       styles: { font: 'helvetica', fontSize: 7, cellPadding: 1.8, overflow: 'linebreak' },
       headStyles: { fillColor: [18, 52, 78], textColor: [248, 250, 252], fontStyle: 'bold' },
       alternateRowStyles: { fillColor: [243, 248, 252] },
       rowPageBreak: 'avoid',
+      didDrawPage: () => {
+        if (doc.internal.getCurrentPageInfo().pageNumber > 1) {
+          drawReportHeader(doc, header);
+        }
+      },
     });
     startY = doc.lastAutoTable.finalY + 8;
   }
