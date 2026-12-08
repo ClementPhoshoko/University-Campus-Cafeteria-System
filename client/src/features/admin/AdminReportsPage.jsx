@@ -701,7 +701,7 @@ function VendorPerformanceReport({ range, token }) {
                 {topItems.map((item) => (
                   <li key={`${item.vendor}-${item.name}`} className="admin-cp-vendor">
                     <span className="admin-cp-vendor__logo" style={{ background: 'var(--color-action-secondary)' }}>
-                      <IconLeaf size={16} stroke={1.8} color="var(--color-action-link)" />
+                      <IconShoppingBag size={16} stroke={1.8} color="var(--color-action-link)" />
                     </span>
                     <div className="admin-cp-vendor__body">
                       <span className="admin-cp-vendor__name">{item.name}</span>
