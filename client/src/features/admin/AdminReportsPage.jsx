@@ -746,7 +746,7 @@ function PeakHeatmapControls({ hourStart, disabled = false, onShift }) {
 }
 
 function PeakReportSkeleton() {
-  const visibleHours = Array.from({ length: PEAK_HEATMAP_WINDOW_HOURS }, (_, hour) => hour);
+  const allHours = Array.from({ length: 24 }, (_, hour) => hour);
 
   return (
     <div className="admin-report-stack admin-peak-report" role="status" aria-label="Loading peak-times report" aria-busy="true">
@@ -764,20 +764,28 @@ function PeakReportSkeleton() {
             <SectionHeader
               eyebrow="Demand heatmap"
               title="Average orders by weekday & hour"
-              sub="Average orders for each weekday/hour across the selected range."
+              sub="Average orders per weekday/hour. Use the arrows to shift the view by 4 hours."
               actions={<PeakHeatmapControls hourStart={0} disabled onShift={() => {}} />}
             />
             <div className="admin-heatmap admin-peak-report__heatmap-skeleton" aria-hidden="true">
               <div className="admin-heatmap__head">
                 <span />
-                {visibleHours.map((hour) => <Skeleton key={hour} className="admin-peak-report__hour-label" />)}
+                <div className="admin-heatmap__hours-viewport">
+                  <div className="admin-heatmap__hours-track">
+                    {allHours.map((hour) => <Skeleton key={hour} className="admin-peak-report__hour-label" />)}
+                  </div>
+                </div>
               </div>
               {WEEKDAYS.map((day) => (
                 <div key={day} className="admin-heatmap__row">
                   <span className="admin-heatmap__day">{day.slice(0, 3)}</span>
-                  {visibleHours.map((hour) => (
-                    <Skeleton key={hour} className="admin-peak-report__heatmap-cell" />
-                  ))}
+                  <div className="admin-heatmap__hours-viewport">
+                    <div className="admin-heatmap__hours-track">
+                      {allHours.map((hour) => (
+                        <Skeleton key={hour} className="admin-peak-report__heatmap-cell" />
+                      ))}
+                    </div>
+                  </div>
                 </div>
               ))}
             </div>
@@ -898,10 +906,9 @@ function PeakReport({ range, token }) {
   const windowEnd = busiestWindow.start + 2;
   const heatmapMax = Math.max(...heatmap.map((cell) => cell.averageOrders));
   const heatmapBySlot = new Map(heatmap.map((cell) => [`${cell.weekday}-${cell.hour}`, cell]));
-  const visibleHours = hourlyData.slice(
-    heatmapHourStart,
-    heatmapHourStart + PEAK_HEATMAP_WINDOW_HOURS,
-  );
+  const heatmapTrackStyle = {
+    transform: `translateX(-${(heatmapHourStart / 24) * 100}%)`,
+  };
 
   return (
     <div className="admin-report-stack admin-peak-report">
@@ -923,7 +930,7 @@ function PeakReport({ range, token }) {
             <SectionHeader
               eyebrow="Demand heatmap"
               title="Average orders by weekday & hour"
-              sub="Average orders for each weekday/hour across the selected range, in Africa/Johannesburg time."
+              sub="Average orders per weekday/hour in Africa/Johannesburg time. Use the arrows to shift 4 hours at a time."
               actions={(
                 <PeakHeatmapControls
                   hourStart={heatmapHourStart}
@@ -936,34 +943,42 @@ function PeakReport({ range, token }) {
             <div className="admin-heatmap">
               <div className="admin-heatmap__head">
                 <span />
-                {visibleHours.map((row) => (
-                  <span key={row.hour} className="admin-heatmap__hour">{row.hourLabel}</span>
-                ))}
+                <div className="admin-heatmap__hours-viewport">
+                  <div className="admin-heatmap__hours-track" style={heatmapTrackStyle}>
+                    {hourlyData.map((row) => (
+                      <span key={row.hour} className="admin-heatmap__hour">{row.hourLabel}</span>
+                    ))}
+                  </div>
+                </div>
               </div>
               {WEEKDAYS_SHORT.map((day, dayIndex) => (
                 <div key={day} className="admin-heatmap__row">
                   <span className="admin-heatmap__day">{day}</span>
-                  {visibleHours.map((row) => {
-                    const cell = heatmapBySlot.get(`${dayIndex + 1}-${row.hour}`);
-                    const averageOrders = Number(cell?.averageOrders || 0);
-                    const intensity = heatmapMax ? averageOrders / heatmapMax : 0;
-                    const cellLabel = averageOrders >= 100
-                      ? Math.round(averageOrders).toString()
-                      : averageOrders.toFixed(1);
-                    return (
-                      <div
-                        key={`${day}-${row.hour}`}
-                        className="admin-heatmap__cell"
-                        style={{
-                          background: `rgba(10, 140, 255, ${0.06 + intensity * 0.85})`,
-                          borderColor: `rgba(10, 140, 255, ${0.1 + intensity * 0.4})`,
-                        }}
-                        title={`${day} ${row.hourLabel}: ${averageOrders.toFixed(2)} average orders; ${cell?.orders ?? 0} total in range`}
-                      >
-                        <span>{cellLabel}</span>
-                      </div>
-                    );
-                  })}
+                  <div className="admin-heatmap__hours-viewport">
+                    <div className="admin-heatmap__hours-track" style={heatmapTrackStyle}>
+                      {hourlyData.map((row) => {
+                        const cell = heatmapBySlot.get(`${dayIndex + 1}-${row.hour}`);
+                        const averageOrders = Number(cell?.averageOrders || 0);
+                        const intensity = heatmapMax ? averageOrders / heatmapMax : 0;
+                        const cellLabel = averageOrders >= 100
+                          ? Math.round(averageOrders).toString()
+                          : averageOrders.toFixed(1);
+                        return (
+                          <div
+                            key={`${day}-${row.hour}`}
+                            className="admin-heatmap__cell"
+                            style={{
+                              background: `rgba(10, 140, 255, ${0.06 + intensity * 0.85})`,
+                              borderColor: `rgba(10, 140, 255, ${0.1 + intensity * 0.4})`,
+                            }}
+                            title={`${day} ${row.hourLabel}: ${averageOrders.toFixed(2)} average orders; ${cell?.orders ?? 0} total in range`}
+                          >
+                            <span>{cellLabel}</span>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
                 </div>
               ))}
             </div>
@@ -979,12 +994,17 @@ function PeakReport({ range, token }) {
                   <Tooltip
                     labelFormatter={(weekday) => WEEKDAYS[weekday - 1]}
                     formatter={(value) => [`${Number(value).toFixed(2)} orders`, 'Daily average']}
+                    cursor={{ fill: 'rgba(10,140,255,0.14)' }}
                     contentStyle={{
-                      background: 'rgba(255,255,255,0.96)',
-                      border: '1px solid #E4F2FF',
+                      background: 'rgba(18,34,52,0.97)',
+                      border: '1px solid rgba(10,140,255,0.62)',
                       borderRadius: 8,
                       fontSize: 12,
+                      color: '#F8FAFC',
+                      boxShadow: '0 10px 24px rgba(8,20,34,0.24)',
                     }}
+                    labelStyle={{ color: '#F8FAFC', fontWeight: 700, marginBottom: 4 }}
+                    itemStyle={{ color: '#BFE3FF', fontWeight: 600 }}
                   />
                   <Bar dataKey="averageOrders" fill="#0A8CFF" radius={[6, 6, 0, 0]} name="Average orders" />
                 </BarChart>
