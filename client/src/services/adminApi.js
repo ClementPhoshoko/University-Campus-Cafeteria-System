@@ -501,6 +501,14 @@ export function listOrders(token, params, options) {
   return adminRequest('/admin/vendors/orders', { token, query: params, ...options });
 }
 
+export function getAdminDashboardOrderStatus(token, params, options) {
+  return adminRequest('/admin/dashboard/order-status', { token, query: params, ...options });
+}
+
+export function getAdminDashboardFailedPayments(token, params, options) {
+  return adminRequest('/admin/dashboard/failed-payments', { token, query: params, ...options });
+}
+
 export function createOrder(token, payload, options) {
   return adminRequest('/admin/vendors/orders', { method: 'POST', token, body: payload, ...options });
 }

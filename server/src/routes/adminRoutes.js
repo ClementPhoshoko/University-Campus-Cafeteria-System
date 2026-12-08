@@ -33,6 +33,10 @@ import {
 import { getAdminSalesReport } from '../controllers/adminSalesReportController.js';
 import { getAdminVendorPerformanceReport } from '../controllers/adminVendorPerformanceReportController.js';
 import { getAdminPeakTimesReport } from '../controllers/adminPeakTimesReportController.js';
+import {
+  getAdminDashboardFailedPayments,
+  getAdminDashboardOrderStatus,
+} from '../controllers/adminDashboardController.js';
 import { emailAdminReport } from '../controllers/adminReportEmailController.js';
 import { rateLimit } from '../middleware/rateLimit.js';
 
@@ -66,6 +70,8 @@ adminRouter.get('/admin/complaints', listAdminComplaints);
 adminRouter.get('/admin/reports/sales', getAdminSalesReport);
 adminRouter.get('/admin/reports/vendors', getAdminVendorPerformanceReport);
 adminRouter.get('/admin/reports/peaks', getAdminPeakTimesReport);
+adminRouter.get('/admin/dashboard/order-status', getAdminDashboardOrderStatus);
+adminRouter.get('/admin/dashboard/failed-payments', getAdminDashboardFailedPayments);
 adminRouter.post('/admin/reports/email', rateLimit({
   windowMs: 60 * 1000,
   max: 5,

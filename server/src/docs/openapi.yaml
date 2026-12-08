@@ -273,6 +273,94 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '409': { description: Unsupported currency or inconsistent payment currency }
+  '/admin/dashboard/order-status':
+    get:
+      tags: [Administration]
+      summary: Read Admin dashboard order-status totals
+      description: Admin-only totals for personal ZAR orders in an Africa/Johannesburg calendar-date range. Categories cover each order status exactly once.
+      operationId: getAdminDashboardOrderStatus
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: range
+          in: query
+          description: The selected range uses Africa/Johannesburg calendar days; its end date is exclusive.
+          schema: { type: string, enum: [7d, 30d, 90d, ytd], default: '30d' }
+      responses:
+        '200':
+          description: Total orders and grouped status counts
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, report]
+                properties:
+                  success: { type: boolean, enum: [true] }
+                  report:
+                    type: object
+                    required: [range, totalOrders, buckets]
+                    properties:
+                      range: { type: object }
+                      totalOrders: { type: integer, minimum: 0 }
+                      buckets:
+                        type: array
+                        items:
+                          type: object
+                          required: [key, label, value]
+                          properties:
+                            key: { type: string, enum: [completed, in_progress, awaiting_payment, needs_attention] }
+                            label: { type: string }
+                            value: { type: integer, minimum: 0 }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  '/admin/dashboard/failed-payments':
+    get:
+      tags: [Administration]
+      summary: Read recent failed Admin dashboard payments
+      description: Admin-only. Returns bounded payment failure details and order/vendor context for personal payment failures updated within an Africa/Johannesburg date range. Provider payloads are not returned.
+      operationId: getAdminDashboardFailedPayments
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: range
+          in: query
+          description: The selected range uses Africa/Johannesburg calendar days; its end date is exclusive.
+          schema: { type: string, enum: [7d, 30d, 90d, ytd], default: '30d' }
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 10, default: 4 }
+      responses:
+        '200':
+          description: Total failures and a bounded list of recent payment failures
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, report]
+                properties:
+                  success: { type: boolean, enum: [true] }
+                  report:
+                    type: object
+                    required: [range, totalFailedPayments, payments]
+                    properties:
+                      range: { type: object }
+                      totalFailedPayments: { type: integer, minimum: 0 }
+                      payments:
+                        type: array
+                        items:
+                          type: object
+                          required: [id, orderId, orderReference, vendorName, amount, currency, failureReason, failedAt]
+                          properties:
+                            id: { type: string, format: uuid }
+                            orderId: { type: string, format: uuid }
+                            orderReference: { type: string }
+                            vendorName: { type: string }
+                            amount: { type: number }
+                            currency: { type: string, minLength: 3, maxLength: 3 }
+                            failureReason: { type: string }
+                            failedAt: { type: string, format: date-time }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
   '/admin/reports/email':
     post:
       tags: [Administration]
