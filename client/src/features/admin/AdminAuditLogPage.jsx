@@ -6,6 +6,7 @@ import Skeleton from '../../components/ui/Skeleton.jsx';
 import { exportAuditLogs, listAuditLogs } from '../../services/adminApi.js';
 import { useAuth } from '../../hooks/useAuth.js';
 import { downloadCsvFile } from '../../utils/downloadCsv.js';
+import { buildAuditDateBounds } from '../../utils/auditDateRange.js';
 import emptyStateAvatar from '../../assets/avatars/Disappointed_Student_with_Error_Icon.webp';
 
 const RESOURCE_OPTIONS = [
@@ -37,10 +38,11 @@ const CATEGORY_OPTIONS = [
   { id: 'access', label: 'Access' },
   { id: 'config', label: 'Configuration' },
   { id: 'lifecycle', label: 'Lifecycle' },
+  { id: 'support', label: 'Support' },
 ];
 
 const ACTION_TONE = { INSERT: 'success', UPDATE: 'info', DELETE: 'error', EXPORT: 'info' };
-const CATEGORY_TONE = { data: 'info', access: 'warning', config: 'default', lifecycle: 'success' };
+const CATEGORY_TONE = { data: 'info', access: 'warning', config: 'default', lifecycle: 'success', support: 'info' };
 
 function StatTile({ label, value, icon: Icon, loading }) {
   return (
@@ -95,57 +97,74 @@ function AuditLogSkeleton() {
 }
 
 function Avatar({ name }) {
-  const initials = (name || 'System').split(' ').map((part) => part[0]).slice(0, 2).join('').toUpperCase();
+  const initials = (name || 'Unattributed').split(' ').map((part) => part[0]).slice(0, 2).join('').toUpperCase();
   return <span className="admin-user-avatar admin-audit-avatar--admin" style={{ width: 32, height: 32, fontSize: 12 }}>{initials}</span>;
 }
 
 function DiffBlock({ entry }) {
+  const displayValue = (value) => {
+    if (value == null) return '—';
+    return typeof value === 'object' ? JSON.stringify(value) : String(value);
+  };
+  const redactionNote = entry.redacted_field_count > 0
+    ? <p className="admin-audit-row__redaction">{entry.redacted_field_count} sensitive field{entry.redacted_field_count === 1 ? '' : 's'} redacted.</p>
+    : null;
+
   if (entry.action === 'UPDATE' && entry.old_data && entry.new_data) {
     const keys = [...new Set([...Object.keys(entry.old_data), ...Object.keys(entry.new_data)])];
-    const changed = keys.filter((k) => JSON.stringify(entry.old_data[k]) !== JSON.stringify(entry.new_data[k]));
-    if (!changed.length) return null;
+    const changed = entry.changed_fields || keys.filter((key) => JSON.stringify(entry.old_data[key]) !== JSON.stringify(entry.new_data[key]));
+    if (!changed.length) return redactionNote;
     return (
-      <div className="admin-audit-row__delta">
-        {changed.slice(0, 8).map((key) => (
-          <div key={key} className="admin-audit-row__delta-row">
-            <span className="admin-audit-row__delta-label">{key}</span>
-            <span className="admin-audit-row__delta-from">{String(entry.old_data[key] ?? '—')}</span>
-            <span className="admin-audit-row__delta-arrow">→</span>
-            <span className="admin-audit-row__delta-to">{String(entry.new_data[key] ?? '—')}</span>
-          </div>
-        ))}
-      </div>
+      <>
+        <div className="admin-audit-row__delta">
+          {changed.map((key) => (
+            <div key={key} className="admin-audit-row__delta-row">
+              <span className="admin-audit-row__delta-label">{key}</span>
+              <span className="admin-audit-row__delta-from">{displayValue(entry.old_data[key])}</span>
+              <span className="admin-audit-row__delta-arrow">→</span>
+              <span className="admin-audit-row__delta-to">{displayValue(entry.new_data[key])}</span>
+            </div>
+          ))}
+        </div>
+        {redactionNote}
+      </>
     );
   }
   if (entry.action === 'INSERT' && entry.new_data) {
-    const keys = Object.keys(entry.new_data).filter((k) => entry.new_data[k] != null);
-    if (!keys.length) return null;
+    const keys = entry.changed_fields || Object.keys(entry.new_data).filter((key) => entry.new_data[key] != null);
+    if (!keys.length) return redactionNote;
     return (
-      <div className="admin-audit-row__delta">
-        {keys.slice(0, 8).map((key) => (
-          <div key={key} className="admin-audit-row__delta-row">
-            <span className="admin-audit-row__delta-label">{key}</span>
-            <span className="admin-audit-row__delta-to">{String(entry.new_data[key])}</span>
-          </div>
-        ))}
-      </div>
+      <>
+        <div className="admin-audit-row__delta">
+          {keys.map((key) => (
+            <div key={key} className="admin-audit-row__delta-row">
+              <span className="admin-audit-row__delta-label">{key}</span>
+              <span className="admin-audit-row__delta-to">{displayValue(entry.new_data[key])}</span>
+            </div>
+          ))}
+        </div>
+        {redactionNote}
+      </>
     );
   }
   if (entry.action === 'DELETE' && entry.old_data) {
-    const keys = Object.keys(entry.old_data).filter((k) => entry.old_data[k] != null);
-    if (!keys.length) return null;
+    const keys = entry.changed_fields || Object.keys(entry.old_data).filter((key) => entry.old_data[key] != null);
+    if (!keys.length) return redactionNote;
     return (
-      <div className="admin-audit-row__delta">
-        {keys.slice(0, 8).map((key) => (
-          <div key={key} className="admin-audit-row__delta-row">
-            <span className="admin-audit-row__delta-label">{key}</span>
-            <span className="admin-audit-row__delta-from">{String(entry.old_data[key])}</span>
-          </div>
-        ))}
-      </div>
+      <>
+        <div className="admin-audit-row__delta">
+          {keys.map((key) => (
+            <div key={key} className="admin-audit-row__delta-row">
+              <span className="admin-audit-row__delta-label">{key}</span>
+              <span className="admin-audit-row__delta-from">{displayValue(entry.old_data[key])}</span>
+            </div>
+          ))}
+        </div>
+        {redactionNote}
+      </>
     );
   }
-  return null;
+  return redactionNote;
 }
 
 function AuditEntry({ entry, isLast }) {
@@ -160,7 +179,10 @@ function AuditEntry({ entry, isLast }) {
         <header className="admin-audit-row__head">
           <div className="admin-audit-row__lead">
             <Avatar name={entry.actor_name} />
-            <span className="admin-audit-row__actor">{entry.actor_name}<span className="admin-tag admin-tag--error">Admin</span></span>
+            <span className="admin-audit-row__actor">
+              {entry.actor_name}
+              {entry.actor_role && <span className="admin-tag admin-tag--default">{entry.actor_role}</span>}
+            </span>
           </div>
           <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
             {entry.category && <span className={`admin-tag admin-tag--${CATEGORY_TONE[entry.category] || 'default'}`}>{entry.category}</span>}
@@ -182,7 +204,7 @@ export default function AdminAuditLogPage() {
   const { session, initialized } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
   const [logs, setLogs] = useState([]);
-  const [actionCounts, setActionCounts] = useState({ INSERT: 0, UPDATE: 0, DELETE: 0 });
+  const [actionCounts, setActionCounts] = useState({ INSERT: 0, UPDATE: 0, DELETE: 0, EXPORT: 0 });
   const [pagination, setPagination] = useState({ page: 1, limit: 25, total: 0, totalPages: 0 });
   const [query, setQuery] = useState('');
   const [resource, setResource] = useState('');
@@ -221,14 +243,20 @@ export default function AdminAuditLogPage() {
     let cancelled = false;
     setLoading(true);
     setError('');
-    const params = { page, limit: 25, search: query, table_name: resource, action, category };
-    if (dateFrom) params.from = dateFrom;
-    if (dateTo) params.to = dateTo;
+    const params = {
+      page,
+      limit: 25,
+      search: query,
+      table_name: resource,
+      action,
+      category,
+      ...buildAuditDateBounds(dateFrom, dateTo),
+    };
     listAuditLogs(token, params)
       .then((response) => {
         if (!cancelled) {
           setLogs(response.logs || []);
-          setActionCounts(response.action_counts || { INSERT: 0, UPDATE: 0, DELETE: 0 });
+          setActionCounts(response.action_counts || { INSERT: 0, UPDATE: 0, DELETE: 0, EXPORT: 0 });
           setPagination(response.pagination || {});
         }
       })
@@ -256,9 +284,13 @@ export default function AdminAuditLogPage() {
     setExporting(true);
     setExportError('');
     setExportStatus('Preparing CSV for matching audit events…');
-    const params = { search: query, table_name: resource, action, category };
-    if (dateFrom) params.from = dateFrom;
-    if (dateTo) params.to = dateTo;
+    const params = {
+      search: query,
+      table_name: resource,
+      action,
+      category,
+      ...buildAuditDateBounds(dateFrom, dateTo),
+    };
     try {
       const csv = await exportAuditLogs(token, params);
       downloadCsvFile(csv, `admin-audit-log-${new Date().toISOString().slice(0, 10)}.csv`);
@@ -303,6 +335,7 @@ export default function AdminAuditLogPage() {
         <StatTile label="Creates" value={actionCounts.INSERT || 0} icon={IconCheck} loading={loading} />
         <StatTile label="Updates" value={actionCounts.UPDATE || 0} icon={IconActivity} loading={loading} />
         <StatTile label="Deletes" value={actionCounts.DELETE || 0} icon={IconAlertTriangle} loading={loading} />
+        <StatTile label="Exports" value={actionCounts.EXPORT || 0} icon={IconDownload} loading={loading} />
       </section>
 
       <div className="admin-orders__filters admin-audit__filters" role="group" aria-label="Search and filter audit logs">

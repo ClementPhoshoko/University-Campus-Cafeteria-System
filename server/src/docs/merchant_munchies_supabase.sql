@@ -1381,6 +1381,10 @@ declare
   v_new jsonb;
   v_key text;
 begin
+  if tg_op = 'UPDATE' and old is not distinct from new then
+    return new;
+  end if;
+
   v_old := case when tg_op in ('UPDATE','DELETE') then to_jsonb(old) else null end;
   v_new := case when tg_op in ('INSERT','UPDATE') then to_jsonb(new) else null end;
   v_key := coalesce(v_new ->> 'id', v_old ->> 'id', v_new ->> 'user_id', v_old ->> 'user_id');

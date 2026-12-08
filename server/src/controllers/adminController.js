@@ -223,13 +223,21 @@ export async function setUserRoles(req, res) {
       });
     }
 
-    const { data: previousRoles } = await supabaseAdmin
+    const { data: previousRoles, error: rolesReadError } = await supabaseAdmin
       .from('user_roles')
-      .select('role')
+      .select('role, expires_at')
       .eq('user_id', userId);
 
+    if (rolesReadError) {
+      return res.status(500).json({
+        success: false,
+        error: { code: 'ROLES_READ_ERROR', message: rolesReadError.message },
+      });
+    }
+
     const existingRoles = (previousRoles || []).map((item) => item.role);
-    const validationError = validateAssignableRoles(roles, existingRoles);
+    const requestedRoles = Array.isArray(roles) ? [...new Set(roles)] : roles;
+    const validationError = validateAssignableRoles(requestedRoles, existingRoles);
     if (validationError) {
       return res.status(400).json({
         success: false,
@@ -237,26 +245,59 @@ export async function setUserRoles(req, res) {
       });
     }
 
+    const now = Date.now();
+    const activeRoles = (previousRoles || [])
+      .filter((item) => !item.expires_at || Date.parse(item.expires_at) > now)
+      .map((item) => item.role);
+    const currentRoleSet = [...new Set(activeRoles)].sort();
+    const requestedRoleSet = [...requestedRoles].sort();
+    if (currentRoleSet.length === requestedRoleSet.length
+      && currentRoleSet.every((role, index) => role === requestedRoleSet[index])) {
+      return res.json({
+        success: true,
+        userId,
+        roles: currentRoleSet,
+        unchanged: true,
+      });
+    }
+
     // Prevent removing own admin role (self-demotion guard)
-    if (userId === req.user.id && !roles.includes('admin')) {
+    if (userId === req.user.id && !requestedRoles.includes('admin')) {
       return res.status(400).json({
         success: false,
         error: { code: 'SELF_DEMOTION_BLOCKED', message: 'Cannot remove your own admin role' },
       });
     }
 
-    // Delete existing roles
-    await supabaseAdmin
-      .from('user_roles')
-      .delete()
-      .eq('user_id', userId);
+    const expiredRequestedRoles = (previousRoles || [])
+      .filter((item) => item.expires_at && Date.parse(item.expires_at) <= now && requestedRoles.includes(item.role))
+      .map((item) => item.role);
+    const rolesToRemove = [...new Set([
+      ...(previousRoles || []).filter((item) => !requestedRoles.includes(item.role)).map((item) => item.role),
+      ...expiredRequestedRoles,
+    ])];
+    const rolesToAdd = [...new Set([
+      ...requestedRoles.filter((role) => !activeRoles.includes(role)),
+    ])];
+    if (rolesToRemove.length) {
+      const { error: deleteError } = await supabaseAdmin
+        .from('user_roles')
+        .delete()
+        .eq('user_id', userId)
+        .in('role', rolesToRemove);
+      if (deleteError) {
+        return res.status(500).json({
+          success: false,
+          error: { code: 'DELETE_ERROR', message: deleteError.message },
+        });
+      }
+    }
 
-    // Insert new roles
-    if (roles.length > 0) {
+    if (rolesToAdd.length) {
       const { error: insertError } = await supabaseAdmin
         .from('user_roles')
         .insert(
-          roles.map((role) => ({
+          rolesToAdd.map((role) => ({
             user_id: userId,
             role,
             granted_by: req.user.id,
@@ -271,12 +312,12 @@ export async function setUserRoles(req, res) {
       }
     }
 
-    await writeAudit(req, { action: 'UPDATE', tableName: 'public.user_roles', recordKey: userId, oldData: { roles: (previousRoles || []).map((item) => item.role) }, newData: { roles }, reason: 'Roles replaced', category: 'access' });
+    await writeAudit(req, { action: 'UPDATE', tableName: 'public.user_roles', recordKey: userId, oldData: { roles: currentRoleSet }, newData: { roles: requestedRoleSet }, reason: 'Roles replaced', category: 'access' });
 
     res.json({
       success: true,
       userId,
-      roles,
+      roles: requestedRoleSet,
     });
   } catch (err) {
     console.error('setUserRoles error:', err);
@@ -321,10 +362,50 @@ export async function addRole(req, res) {
       });
     }
 
+    const existingRole = await supabaseAdmin
+      .from('user_roles')
+      .select('role, expires_at, granted_at')
+      .eq('user_id', userId)
+      .eq('role', role)
+      .maybeSingle();
+
+    if (existingRole.error) {
+      return res.status(500).json({
+        success: false,
+        error: { code: 'ROLE_READ_ERROR', message: existingRole.error.message },
+      });
+    }
+
+    const { data: currentRoleRows, error: currentRolesError } = await supabaseAdmin
+      .from('user_roles')
+      .select('role, expires_at')
+      .eq('user_id', userId);
+    if (currentRolesError) {
+      return res.status(500).json({
+        success: false,
+        error: { code: 'ROLES_READ_ERROR', message: currentRolesError.message },
+      });
+    }
+
+    const currentRoles = (currentRoleRows || [])
+      .filter((item) => !item.expires_at || Date.parse(item.expires_at) > Date.now())
+      .map((item) => item.role);
+    const existingRoleIsActive = existingRole.data
+      && (!existingRole.data.expires_at || Date.parse(existingRole.data.expires_at) > Date.now());
+    if (existingRoleIsActive) {
+      return res.json({ success: true, userId, role, roles: currentRoles, unchanged: true });
+    }
+
+    const rolePayload = {
+      user_id: userId,
+      role,
+      granted_by: req.user.id,
+      ...(existingRole.data ? { granted_at: new Date().toISOString(), expires_at: null } : {}),
+    };
     const { error: insertError } = await supabaseAdmin
       .from('user_roles')
       .upsert(
-        { user_id: userId, role, granted_by: req.user.id },
+        rolePayload,
         { onConflict: 'user_id,role' },
       );
 
@@ -335,14 +416,28 @@ export async function addRole(req, res) {
       });
     }
 
-    await writeAudit(req, { action: 'INSERT', tableName: 'public.user_roles', recordKey: `${userId}:${role}`, newData: { user_id: userId, role }, reason: 'Role added', category: 'access' });
+    await writeAudit(req, {
+      action: existingRole.data ? 'UPDATE' : 'INSERT',
+      tableName: 'public.user_roles',
+      recordKey: `${userId}:${role}`,
+      oldData: existingRole.data || undefined,
+      newData: { user_id: userId, role, granted_by: req.user.id, expires_at: null },
+      reason: 'Role added',
+      category: 'access',
+    });
 
     // Fetch updated roles
-    const { data: updatedRoles } = await supabaseAdmin
+    const { data: updatedRoles, error: updatedRolesError } = await supabaseAdmin
       .from('user_roles')
       .select('role')
       .eq('user_id', userId)
       .or('expires_at.is.null,expires_at.gt.now()');
+    if (updatedRolesError) {
+      return res.status(500).json({
+        success: false,
+        error: { code: 'ROLES_READ_ERROR', message: updatedRolesError.message },
+      });
+    }
 
     res.json({
       success: true,
@@ -385,11 +480,12 @@ export async function removeRole(req, res) {
       });
     }
 
-    const { error } = await supabaseAdmin
+    const { data: deletedRoles, error } = await supabaseAdmin
       .from('user_roles')
       .delete()
       .eq('user_id', userId)
-      .eq('role', role);
+      .eq('role', role)
+      .select('role, expires_at');
 
     if (error) {
       return res.status(500).json({
@@ -398,7 +494,35 @@ export async function removeRole(req, res) {
       });
     }
 
-    await writeAudit(req, { action: 'DELETE', tableName: 'public.user_roles', recordKey: `${userId}:${role}`, oldData: { user_id: userId, role }, reason: 'Role removed', category: 'access' });
+    if (!deletedRoles?.length) {
+      const { data: currentRoles, error: rolesReadError } = await supabaseAdmin
+        .from('user_roles')
+        .select('role')
+        .eq('user_id', userId)
+        .or('expires_at.is.null,expires_at.gt.now()');
+      if (rolesReadError) {
+        return res.status(500).json({
+          success: false,
+          error: { code: 'ROLES_READ_ERROR', message: rolesReadError.message },
+        });
+      }
+      return res.json({
+        success: true,
+        userId,
+        removedRole: role,
+        roles: (currentRoles || []).map((item) => item.role),
+        unchanged: true,
+      });
+    }
+
+    await writeAudit(req, {
+      action: 'DELETE',
+      tableName: 'public.user_roles',
+      recordKey: `${userId}:${role}`,
+      oldData: { user_id: userId, role, ...deletedRoles[0] },
+      reason: 'Role removed',
+      category: 'access',
+    });
 
     // Fetch updated roles
     const { data: updatedRoles } = await supabaseAdmin

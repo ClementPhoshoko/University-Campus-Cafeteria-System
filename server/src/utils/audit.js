@@ -17,22 +17,26 @@ import { supabaseAdmin } from '../config/supabase.js';
  * @param {string} [opts.category] - domain: data | access | config | lifecycle
  */
 export async function writeAudit(req, { action, tableName, recordKey, oldData, newData, reason, category } = {}) {
-  if (!supabaseAdmin) return;
-
-  try {
-    await supabaseAdmin.from('audit_logs').insert({
-      actor_user_id: req.user?.id || null,
-      action,
-      table_name: tableName,
-      record_key: recordKey != null ? String(recordKey) : null,
-      old_data: oldData || null,
-      new_data: newData || null,
-      ip_address: req.ip || null,
-      user_agent: (req.get && req.get('user-agent')) || null,
-      reason: reason || null,
-      category: category || null,
-    });
-  } catch (err) {
-    console.error('writeAudit failed:', err);
+  if (!supabaseAdmin) {
+    console.error('writeAudit failed: supabaseAdmin is not configured.');
+    return false;
   }
+
+  const { error } = await supabaseAdmin.from('audit_logs').insert({
+    actor_user_id: req.user?.id || null,
+    action,
+    table_name: tableName,
+    record_key: recordKey != null ? String(recordKey) : null,
+    old_data: oldData || null,
+    new_data: newData || null,
+    ip_address: req.ip || null,
+    user_agent: (req.get && req.get('user-agent')) || null,
+    reason: reason || null,
+    category: category || null,
+  });
+  if (error) {
+    console.error('writeAudit failed:', error.message);
+    return false;
+  }
+  return true;
 }

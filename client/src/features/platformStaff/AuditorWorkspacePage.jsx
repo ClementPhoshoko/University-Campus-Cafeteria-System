@@ -1,17 +1,27 @@
 import { useEffect, useState } from 'react';
-import { IconActivity, IconClock, IconDatabase, IconFileText, IconRefresh, IconSearch, IconShieldCheck } from '@tabler/icons-react';
+import { IconActivity, IconClock, IconDatabase, IconDownload, IconFileText, IconRefresh, IconSearch, IconShieldCheck } from '@tabler/icons-react';
 import AdminDropdown from '../../components/ui/AdminDropdown.jsx';
 import Pagination from '../../components/ui/Pagination.jsx';
 import { useAuth } from '../../hooks/useAuth.js';
 import { listAuditorAuditLogs } from '../../services/auditorApi.js';
+import { buildAuditDateBounds } from '../../utils/auditDateRange.js';
 
 const PAGE_SIZE = 25;
-const ACTION_LABELS = { INSERT: 'Created', UPDATE: 'Updated', DELETE: 'Deleted' };
+const ACTION_LABELS = { INSERT: 'Created', UPDATE: 'Updated', DELETE: 'Deleted', EXPORT: 'Exported' };
 const ACTION_OPTIONS = [
   { value: '', label: 'All actions' },
   { value: 'INSERT', label: 'Created' },
   { value: 'UPDATE', label: 'Updated' },
   { value: 'DELETE', label: 'Deleted' },
+  { value: 'EXPORT', label: 'Exported' },
+];
+const CATEGORY_OPTIONS = [
+  { value: '', label: 'All categories' },
+  { value: 'data', label: 'Data' },
+  { value: 'access', label: 'Access' },
+  { value: 'config', label: 'Configuration' },
+  { value: 'lifecycle', label: 'Lifecycle' },
+  { value: 'support', label: 'Support' },
 ];
 const formatDate = (value) => value
   ? new Intl.DateTimeFormat('en-ZA', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value))
@@ -39,9 +49,11 @@ function AuditEvent({ event }) {
         <div className="auditor-audit__event-heading">
           <div className="auditor-audit__event-actor">
             <strong>{event.actor_name}</strong>
+            {event.actor_role && <span className="auditor-audit__actor-role">{event.actor_role}</span>}
             <span className={`auditor-audit__action auditor-audit__action--${event.action.toLowerCase()}`}>
               {ACTION_LABELS[event.action] || event.action}
             </span>
+            {event.category && <span className="auditor-audit__category">{event.category}</span>}
           </div>
           <time dateTime={event.created_at}><IconClock size={14} />{formatDate(event.created_at)}</time>
         </div>
@@ -54,8 +66,11 @@ function AuditEvent({ event }) {
           <p className="auditor-audit__changes">
             {event.changed_fields.length
               ? `Changed: ${event.changed_fields.join(', ')}${event.changed_field_count > event.changed_fields.length ? ` +${event.changed_field_count - event.changed_fields.length} more` : ''}`
-              : `${event.changed_field_count} sensitive field${event.changed_field_count === 1 ? '' : 's'} changed`}
+              : `${event.changed_field_count} visible field${event.changed_field_count === 1 ? '' : 's'} changed`}
           </p>
+        )}
+        {event.redacted_field_count > 0 && (
+          <p className="auditor-audit__redacted">{event.redacted_field_count} sensitive field{event.redacted_field_count === 1 ? '' : 's'} hidden.</p>
         )}
       </div>
     </li>
@@ -79,11 +94,14 @@ export default function AuditorWorkspacePage() {
   const { session, initialized } = useAuth();
   const token = session?.access_token;
   const [events, setEvents] = useState([]);
-  const [actionCounts, setActionCounts] = useState({ INSERT: 0, UPDATE: 0, DELETE: 0 });
+  const [actionCounts, setActionCounts] = useState({ INSERT: 0, UPDATE: 0, DELETE: 0, EXPORT: 0 });
   const [pagination, setPagination] = useState({ page: 1, limit: PAGE_SIZE, total: 0, totalPages: 0 });
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState('');
   const [action, setAction] = useState('');
+  const [category, setCategory] = useState('');
+  const [dateFrom, setDateFrom] = useState('');
+  const [dateTo, setDateTo] = useState('');
   const [refreshKey, setRefreshKey] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -96,6 +114,7 @@ export default function AuditorWorkspacePage() {
     const controller = new AbortController();
     setLoading(true);
     setError('');
+    const dateBounds = buildAuditDateBounds(dateFrom, dateTo);
     listAuditorAuditLogs({
       token,
       signal: controller.signal,
@@ -103,10 +122,12 @@ export default function AuditorWorkspacePage() {
       limit: PAGE_SIZE,
       search,
       action,
+      category,
+      ...dateBounds,
     }).then((response) => {
       if (controller.signal.aborted) return;
       setEvents(response.logs || []);
-      setActionCounts(response.action_counts || { INSERT: 0, UPDATE: 0, DELETE: 0 });
+      setActionCounts(response.action_counts || { INSERT: 0, UPDATE: 0, DELETE: 0, EXPORT: 0 });
       setPagination(response.pagination || { page: 1, limit: PAGE_SIZE, total: 0, totalPages: 0 });
     }).catch((loadError) => {
       if (loadError.name !== 'AbortError') setError(loadError.message || 'Could not load audit events.');
@@ -114,7 +135,7 @@ export default function AuditorWorkspacePage() {
       if (!controller.signal.aborted) setLoading(false);
     });
     return () => controller.abort();
-  }, [initialized, token, page, search, action, refreshKey]);
+  }, [initialized, token, page, search, action, category, dateFrom, dateTo, refreshKey]);
 
   const updateSearch = (value) => {
     setSearch(value);
@@ -123,6 +144,11 @@ export default function AuditorWorkspacePage() {
 
   const updateAction = (value) => {
     setAction(value);
+    setPage(1);
+  };
+
+  const updateCategory = (value) => {
+    setCategory(value);
     setPage(1);
   };
 
@@ -144,6 +170,7 @@ export default function AuditorWorkspacePage() {
         <AuditSummary label="Created" value={actionCounts.INSERT} icon={IconDatabase} loading={loading} />
         <AuditSummary label="Updated" value={actionCounts.UPDATE} icon={IconFileText} loading={loading} />
         <AuditSummary label="Deleted" value={actionCounts.DELETE} icon={IconRefresh} loading={loading} />
+        <AuditSummary label="Exports" value={actionCounts.EXPORT} icon={IconDownload} loading={loading} />
       </section>
 
       <section className="auditor-audit__panel" aria-labelledby="auditor-audit-feed-title">
@@ -166,6 +193,17 @@ export default function AuditorWorkspacePage() {
           <div className="auditor-audit__filter-field auditor-audit__filter-dropdown">
             <AdminDropdown label="Action" options={ACTION_OPTIONS} value={action} onChange={updateAction} />
           </div>
+          <div className="auditor-audit__filter-field auditor-audit__filter-dropdown">
+            <AdminDropdown label="Category" options={CATEGORY_OPTIONS} value={category} onChange={updateCategory} />
+          </div>
+          <label className="auditor-audit__filter-field auditor-audit__date-field">
+            <span>From</span>
+            <input type="date" value={dateFrom} onChange={(event) => { setDateFrom(event.target.value); setPage(1); }} aria-label="From date" />
+          </label>
+          <label className="auditor-audit__filter-field auditor-audit__date-field">
+            <span>To</span>
+            <input type="date" value={dateTo} onChange={(event) => { setDateTo(event.target.value); setPage(1); }} aria-label="To date" />
+          </label>
           <button type="button" className="auditor-audit__refresh" onClick={() => setRefreshKey((current) => current + 1)} disabled={loading}>
             <IconRefresh size={16} /> Refresh
           </button>
@@ -197,7 +235,7 @@ export default function AuditorWorkspacePage() {
           <div className="auditor-audit__state">
             <IconFileText size={25} stroke={1.6} />
             <strong>No audit events found</strong>
-            <p>{search || action ? 'Try adjusting the search or action filter.' : 'Recorded platform changes will appear here.'}</p>
+            <p>{search || action || category || dateFrom || dateTo ? 'Try adjusting the search, action, category, or date filters.' : 'Recorded platform changes will appear here.'}</p>
           </div>
         )}
         <p className="auditor-audit__privacy-note">Change values and network identifiers are hidden in the auditor feed.</p>

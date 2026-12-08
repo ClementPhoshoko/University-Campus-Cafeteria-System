@@ -42,7 +42,7 @@ export async function bootstrapSuperAdmin() {
       .from('user_roles')
       .upsert(
         { user_id: profile.id, role: 'admin', granted_by: profile.id },
-        { onConflict: 'user_id,role' },
+        { onConflict: 'user_id,role', ignoreDuplicates: true },
       );
 
     if (insertError) {
