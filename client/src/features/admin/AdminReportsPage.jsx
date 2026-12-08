@@ -136,14 +136,14 @@ function SectionHeader({ eyebrow, title, sub, actions }) {
   );
 }
 
-function ReportKpiSkeleton() {
+function ReportKpiSkeleton({ label, sub }) {
   return (
     <div className="admin-kpi" aria-hidden="true">
       <Skeleton className="admin-kpi__skeleton-icon" />
       <div className="admin-kpi__body">
-        <Skeleton className="admin-kpi__skeleton-label" />
+        <span className="admin-kpi__label">{label}</span>
         <Skeleton className="admin-kpi__skeleton-value" />
-        <Skeleton className="admin-kpi__skeleton-sub" />
+        {sub && <span className="admin-kpi__sub">{sub}</span>}
       </div>
     </div>
   );
@@ -153,7 +153,12 @@ function CorporateReportSkeleton() {
   return (
     <div className="admin-report-stack corporate-report-skeleton" role="status" aria-label="Loading corporate report" aria-busy="true">
       <section className="admin-reports__kpis" aria-hidden="true">
-        {[0, 1, 2, 3].map((key) => <ReportKpiSkeleton key={key} />)}
+        {[
+          ['Orders', 'Corporate catering orders'],
+          ['Revenue', 'Net corporate revenue'],
+          ['Avg order', 'Average event value'],
+          ['Active cost centres', 'Business units'],
+        ].map(([label, sub]) => <ReportKpiSkeleton key={label} label={label} sub={sub} />)}
       </section>
 
       <div className="admin-order-grid" aria-hidden="true">
@@ -213,7 +218,12 @@ function SalesReportSkeleton() {
   return (
     <div className="admin-report-stack" role="status" aria-label="Loading sales report" aria-busy="true">
       <section className="admin-reports__kpis" aria-hidden="true">
-        {[0, 1, 2, 3].map((key) => <ReportKpiSkeleton key={key} />)}
+        {[
+          ['Net collected', 'Successful payments less refunds'],
+          ['Orders placed', 'Personal cafeteria orders'],
+          ['Avg paid order', 'Net collected per paid order'],
+          ['Refunded', 'Successful refunds'],
+        ].map(([label, sub]) => <ReportKpiSkeleton key={label} label={label} sub={sub} />)}
       </section>
       <div className="admin-order-grid" aria-hidden="true">
         <div className="admin-order-grid__main">
@@ -444,13 +454,43 @@ function VendorPerformanceSkeleton() {
   return (
     <div className="admin-report-stack" role="status" aria-label="Loading vendor performance report" aria-busy="true">
       <section className="admin-reports__kpis" aria-hidden="true">
-        {[0, 1, 2, 3].map((key) => <ReportKpiSkeleton key={key} />)}
+        {[
+          ['Orders in scope', 'Personal vendor-workflow orders'],
+          ['Completion rate', 'Collected or completed orders'],
+          ['Avg prep time', 'Valid preparing-to-ready samples'],
+          ['Avg rating', 'Ratings on scoped orders'],
+        ].map(([label, sub]) => <ReportKpiSkeleton key={label} label={label} sub={sub} />)}
       </section>
       <div className="admin-order-grid" aria-hidden="true">
         <div className="admin-order-grid__main">
           <section className="admin-card">
-            <SectionHeader eyebrow="Rankings" title="Vendor rankings" />
-            <div className="admin-vendor-performance__table-wrap"><SkeletonTable rows={5} columns={9} /></div>
+            <SectionHeader eyebrow="Rankings" title="Vendor rankings by order volume" sub="Personal orders that entered vendor workflow; payment-pending checkouts are excluded." />
+            <div className="admin-vendor-performance__table-wrap" aria-hidden="true">
+              <table className="admin-table admin-vendor-performance__table--skeleton">
+                <thead>
+                  <tr>
+                    <th>Rank</th>
+                    <th>Vendor</th>
+                    <th>Orders</th>
+                    <th>Completed</th>
+                    <th>Cancelled</th>
+                    <th>Rejected</th>
+                    <th>Orders with successful refunds</th>
+                    <th>Avg prep</th>
+                    <th>Rating</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {Array.from({ length: 3 }, (_, index) => (
+                    <tr key={index}>
+                      {Array.from({ length: 9 }, (_, column) => (
+                        <td key={column}><Skeleton className={`admin-vendor-performance__skeleton-cell${column === 1 ? ' is-name' : ''}`} /></td>
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </section>
         </div>
         <div className="admin-order-grid__side">

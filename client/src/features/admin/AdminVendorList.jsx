@@ -12,7 +12,7 @@ import {
   IconPlus,
 } from '@tabler/icons-react';
 import Pagination from '../../components/ui/Pagination.jsx';
-import SkeletonTable from '../../components/ui/SkeletonTable.jsx';
+import Skeleton from '../../components/ui/Skeleton.jsx';
 import { createVendor, listVendorApprovals, listVendors, updateVendorApproval, uploadAdminAsset } from '../../services/adminApi.js';
 import { useAuth } from '../../hooks/useAuth.js';
 import { useDebounce } from '../../hooks/useDebounce.js';
@@ -30,6 +30,84 @@ function VendorLogo({ src, alt, token }) {
 
 function StatusPill({ status }) {
   return <span className={`admin-status admin-status--${status}`}>{status}</span>;
+}
+
+function VendorListSkeleton({ tab }) {
+  const approvalMode = tab === 'approvals';
+  const columns = approvalMode
+    ? ['Select', 'Vendor', 'Categories', 'Location', 'Submitted', '']
+    : ['Vendor', 'Status', 'Categories', 'Location', 'Revenue (30d)', 'Rating', ''];
+
+  return (
+    <div
+      className="admin-vendors__list-skeleton"
+      role="status"
+      aria-busy="true"
+      aria-label={approvalMode ? 'Loading vendor applications' : 'Loading vendors'}
+    >
+      <span className="sr-only">{approvalMode ? 'Loading vendor applications' : 'Loading vendors'}</span>
+      <div className="admin-vendors__table-wrap" aria-hidden="true">
+        <table className="admin-vendors__table admin-vendors__table--skeleton">
+          <thead>
+            <tr>
+              {columns.map((column, index) => (
+                <th key={`${column}-${index}`}>
+                  {column || <span className="sr-only">Actions</span>}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {Array.from({ length: 3 }, (_, row) => (
+              <tr key={row}>
+                {approvalMode && (
+                  <td className="admin-vendors__td-check">
+                    <Skeleton className="admin-vendors__skeleton-checkbox" />
+                  </td>
+                )}
+                <td>
+                  <div className="admin-vendors__vendor-cell">
+                    <Skeleton className="admin-vendors__skeleton-logo" />
+                    <div className="admin-vendors__vendor-info">
+                      <Skeleton className="admin-vendors__skeleton-name" />
+                      <Skeleton className="admin-vendors__skeleton-description" />
+                    </div>
+                  </div>
+                </td>
+                {!approvalMode && <td><Skeleton className="admin-vendors__skeleton-status" /></td>}
+                <td><Skeleton className="admin-vendors__skeleton-categories" /></td>
+                <td>
+                  <div className="admin-vendors__skeleton-location">
+                    <Skeleton className="admin-vendors__skeleton-location-name" />
+                    <Skeleton className="admin-vendors__skeleton-location-meta" />
+                  </div>
+                </td>
+                {approvalMode
+                  ? <td><Skeleton className="admin-vendors__skeleton-submitted" /></td>
+                  : (
+                    <>
+                      <td><Skeleton className="admin-vendors__skeleton-revenue" /></td>
+                      <td><Skeleton className="admin-vendors__skeleton-rating" /></td>
+                    </>
+                  )}
+                <td>
+                  <div className="admin-vendors__skeleton-actions">
+                    <Skeleton className="admin-vendors__skeleton-action" />
+                    {approvalMode && (
+                      <>
+                        <Skeleton className="admin-vendors__skeleton-approve" />
+                        <Skeleton className="admin-vendors__skeleton-reject" />
+                      </>
+                    )}
+                  </div>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
 }
 
 function VendorLocationSummary({ location, locationCount }) {
@@ -418,7 +496,11 @@ export default function AdminVendorList() {
           </div>
           <div className="admin-vendors__kpi-body">
             <span className="admin-vendors__kpi-label">Total vendors</span>
-             <span className="admin-vendors__kpi-value">{vendorsLoading ? <span className="skeleton skeleton--kpi-value" /> : activePagination?.total ?? activeVendors.length}</span>
+            <span className="admin-vendors__kpi-value">
+              {vendorsLoading
+                ? <Skeleton className="admin-vendors__kpi-skeleton-value" />
+                : activePagination?.total ?? activeVendors.length}
+            </span>
           </div>
         </div>
         <div className="admin-vendors__kpi">
@@ -427,7 +509,9 @@ export default function AdminVendorList() {
           </div>
           <div className="admin-vendors__kpi-body">
             <span className="admin-vendors__kpi-label">Active vendors</span>
-            <span className="admin-vendors__kpi-value">{vendorsLoading ? <span className="skeleton skeleton--kpi-value" /> : activeCount}</span>
+            <span className="admin-vendors__kpi-value">
+              {vendorsLoading ? <Skeleton className="admin-vendors__kpi-skeleton-value" /> : activeCount}
+            </span>
           </div>
         </div>
         <div className="admin-vendors__kpi">
@@ -436,7 +520,9 @@ export default function AdminVendorList() {
           </div>
           <div className="admin-vendors__kpi-body">
             <span className="admin-vendors__kpi-label">Pending approvals</span>
-            <span className="admin-vendors__kpi-value">{approvalsLoading ? <span className="skeleton skeleton--kpi-value" /> : pendingCount}</span>
+            <span className="admin-vendors__kpi-value">
+              {approvalsLoading ? <Skeleton className="admin-vendors__kpi-skeleton-value" /> : pendingCount}
+            </span>
           </div>
         </div>
       </div>
@@ -453,7 +539,7 @@ export default function AdminVendorList() {
             <IconBuildingStore size={16} stroke={1.8} />
           </span>
           <span className="admin-vendors__tab-text">Active vendors</span>
-          <span className="admin-vendors__tab-count">{activeCount}</span>
+          <span className="admin-vendors__tab-count">{vendorsLoading ? <Skeleton className="admin-vendors__tab-skeleton-count" /> : activeCount}</span>
         </button>
         <button
           type="button"
@@ -466,7 +552,9 @@ export default function AdminVendorList() {
             <IconShieldCheck size={16} stroke={1.8} />
           </span>
           <span className="admin-vendors__tab-text">Pending approvals</span>
-          {pendingCount > 0 && <span className="admin-vendors__tab-badge">{pendingCount}</span>}
+          {approvalsLoading
+            ? <span className="admin-vendors__tab-badge"><Skeleton className="admin-vendors__tab-skeleton-count" /></span>
+            : pendingCount > 0 && <span className="admin-vendors__tab-badge">{pendingCount}</span>}
         </button>
       </div>
 
@@ -492,13 +580,13 @@ export default function AdminVendorList() {
                   onClick={() => setStatusFilter(filter.id)}
                 >
                   {filter.label}
-                  <span className="admin-vendors__chip-count">{filter.count}</span>
+                  <span className="admin-vendors__chip-count">{vendorsLoading ? <Skeleton className="admin-vendors__filter-skeleton-count" /> : filter.count}</span>
                 </button>
               ))}
             </div>
           </div>
 
-          {vendorsLoading ? <div className="admin-card admin-card--full"><SkeletonTable rows={5} columns={6} /></div> : filteredActive.length > 0 ? (
+          {vendorsLoading ? <VendorListSkeleton tab="active" /> : filteredActive.length > 0 ? (
             <>
               <div className="admin-vendors__table-wrap">
                 <table className="admin-vendors__table">
@@ -590,7 +678,7 @@ export default function AdminVendorList() {
 
       {tab === 'approvals' && (
         <>
-          {approvalsLoading ? <div className="admin-card admin-card--full"><SkeletonTable rows={5} columns={6} /></div> : pendingApprovals.length > 0 ? (
+          {approvalsLoading ? <VendorListSkeleton tab="approvals" /> : pendingApprovals.length > 0 ? (
             <>
               <div className="admin-vendors__table-wrap">
                 <table className="admin-vendors__table">

@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { IconArchive, IconEdit, IconPlus, IconRefresh } from '@tabler/icons-react';
 import PrimaryButton from '../../components/PrimaryButton.jsx';
 import { useConfirm } from '../../components/confirmation/ConfirmProvider.jsx';
+import Skeleton from '../../components/ui/Skeleton.jsx';
 import { useAuth } from '../../hooks/useAuth.js';
 import {
   createCatalogueMetadata,
@@ -15,6 +16,36 @@ const TYPES = [
   { id: 'allergen', label: 'Allergens', singular: 'allergen', plural: 'allergens' },
 ];
 const blankForm = { name: '', description: '' };
+
+function CatalogueMetadataSkeleton() {
+  return (
+    <div
+      className="admin-catalogue-metadata__skeleton"
+      role="status"
+      aria-busy="true"
+      aria-label="Loading catalogue labels"
+    >
+      <span className="sr-only">Loading catalogue labels</span>
+      <div className="admin-catalogue-metadata__skeleton-list" aria-hidden="true">
+        {Array.from({ length: 3 }, (_, index) => (
+          <article className="admin-catalogue-metadata__row" key={index}>
+            <div className="admin-catalogue-metadata__copy">
+              <div className="admin-catalogue-metadata__name-line">
+                <Skeleton className="admin-catalogue-metadata__skeleton-name" />
+                <Skeleton className="admin-catalogue-metadata__skeleton-status" />
+              </div>
+              <Skeleton className="admin-catalogue-metadata__skeleton-description" />
+            </div>
+            <div className="admin-catalogue-metadata__actions">
+              <Skeleton className="admin-catalogue-metadata__skeleton-action" />
+              <Skeleton className="admin-catalogue-metadata__skeleton-action" />
+            </div>
+          </article>
+        ))}
+      </div>
+    </div>
+  );
+}
 
 export default function AdminCatalogueMetadataPage() {
   const { session } = useAuth();
@@ -31,18 +62,23 @@ export default function AdminCatalogueMetadataPage() {
   const [editorOpen, setEditorOpen] = useState(false);
   const [editing, setEditing] = useState(null);
   const [form, setForm] = useState(blankForm);
+  const requestIdRef = useRef(0);
 
   const refresh = useCallback(async () => {
     if (!token) return;
+    const requestId = ++requestIdRef.current;
     setLoading(true);
     setLoadError('');
     try {
       const response = await listCatalogueMetadata(token);
+      if (requestId !== requestIdRef.current) return;
       setCatalogue({ dietary_tags: response?.dietary_tags || [], allergens: response?.allergens || [] });
     } catch (requestError) {
-      setLoadError(requestError.message || 'Could not load catalogue labels.');
+      if (requestId === requestIdRef.current) {
+        setLoadError(requestError.message || 'Could not load catalogue labels.');
+      }
     } finally {
-      setLoading(false);
+      if (requestId === requestIdRef.current) setLoading(false);
     }
   }, [token]);
 
@@ -141,7 +177,7 @@ export default function AdminCatalogueMetadataPage() {
               const count = entry.id === 'dietary_tag' ? catalogue.dietary_tags.length : catalogue.allergens.length;
               return <button key={entry.id} type="button" role="tab" aria-selected={type === entry.id}
                 className={type === entry.id ? 'is-active' : ''} onClick={() => { setType(entry.id); setNotice(''); setError(''); }}>
-                {entry.label}<span>{count}</span>
+                {entry.label}<span>{loading ? <Skeleton className="admin-catalogue-metadata__skeleton-tab-count" /> : count}</span>
               </button>;
             })}
           </div>
@@ -154,14 +190,18 @@ export default function AdminCatalogueMetadataPage() {
         </div>
 
         <div className="admin-catalogue-metadata__summary">
-          <span>{activeCount} active {currentType.plural}</span>
+          <span>
+            {loading
+              ? <><Skeleton className="admin-catalogue-metadata__skeleton-summary-count" /> active {currentType.plural}</>
+              : <>{activeCount} active {currentType.plural}</>}
+          </span>
           <span>Inactive labels stay attached to existing menu items and historical orders.</span>
         </div>
 
         {notice && <p className="admin-catalogue-metadata__notice" role="status">{notice}</p>}
         {error && <p className="admin-catalogue-metadata__error" role="alert">{error}</p>}
         {loadError ? <div className="admin-catalogue-metadata__load-error" role="alert"><p>{loadError}</p><button type="button" className="admin-action" onClick={refresh}><IconRefresh size={14} /> Retry</button></div>
-          : loading ? <div className="admin-catalogue-metadata__loading" role="status">Loading shared labels…</div>
+          : loading ? <CatalogueMetadataSkeleton />
             : entries.length === 0 ? <div className="admin-catalogue-metadata__empty">
               <h2>No {filter === 'active' ? 'active ' : filter === 'inactive' ? 'inactive ' : ''}{currentType.plural}</h2>
               <p>{filter === 'active' ? `Add a ${currentType.singular} so vendors can use it on their menu items.` : 'There are no labels in this view.'}</p>

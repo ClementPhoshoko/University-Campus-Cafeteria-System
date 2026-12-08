@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { IconBriefcase, IconBuildingStore, IconCalendarEvent, IconCash, IconCheck, IconChevronLeft, IconCoins, IconFileSearch, IconHeadset, IconIdBadge, IconMail, IconNotebook, IconSchool, IconShield, IconShieldCheck, IconUser, IconX } from '@tabler/icons-react';
 import Breadcrumb from '../../components/ui/Breadcrumb.jsx';
-import SkeletonTable from '../../components/ui/SkeletonTable.jsx';
+import Skeleton from '../../components/ui/Skeleton.jsx';
 import { getUserRoles, setUserRoles } from '../../services/adminApi.js';
 import { useAuth } from '../../hooks/useAuth.js';
 import ModalProgressOverlay from './ModalProgressOverlay.jsx';
@@ -14,6 +14,47 @@ function Avatar({ name = '' }) { return <span className="admin-user-avatar admin
 function RoleBadge({ role, vendorRoles = [] }) { const config = ALL_ROLES.find((item) => item.id === role); return <span className={`admin-tag admin-tag--${config?.tone || 'info'}`} title={vendorRoles.includes(role) ? 'From active vendor membership' : undefined}>{config?.label || role}</span>; }
 const ROLE_ICONS = { admin: IconShieldCheck, catering_requester: IconBriefcase, executive: IconBriefcase, finance: IconCash, support: IconHeadset, vendor_staff: IconBuildingStore, vendor_manager: IconBriefcase, employee: IconUser, executive_assistant: IconNotebook, meeting_organiser: IconCalendarEvent, training_coordinator: IconSchool, cost_centre_owner: IconCoins, auditor: IconFileSearch };
 function RoleItem({ role, vendorRoles = [] }) { const config = ALL_ROLES.find((item) => item.id === role); const Icon = ROLE_ICONS[role] || IconShield; const fromVendor = vendorRoles.includes(role); return <div className="admin-role-item"><span className={`admin-role-item__icon admin-role-item__icon--${config?.tone || 'info'}`}><Icon size={18} stroke={1.7} /></span><div className="admin-role-item__body"><span className="admin-role-item__name">{config?.label || role}</span><span className="admin-role-item__hint">{fromVendor ? 'From active vendor membership. Manage it in the vendor’s team settings.' : ROLE_HINTS[role] || 'Platform access role.'}</span></div><span className="admin-role-item__check"><IconCheck size={13} stroke={2.5} /></span></div>; }
+
+function UserDetailSkeleton() {
+  return (
+    <div className="admin-user-detail-wrapper" role="status" aria-busy="true" aria-label="Loading user and assigned roles">
+      <span className="sr-only">Loading user and assigned roles</span>
+      <Breadcrumb homeLabel="Dashboard" homeTo="/admin" items={[{ label: 'Users', to: '/admin/users' }]} />
+      <section className="admin-user-hero" aria-hidden="true">
+        <div className="admin-user-hero__avatar">
+          <Skeleton className="admin-user-detail-skeleton__avatar" />
+        </div>
+        <div className="admin-user-hero__info">
+          <Skeleton className="admin-user-detail-skeleton__slug" />
+          <Skeleton className="admin-user-detail-skeleton__name" />
+          <Skeleton className="admin-user-detail-skeleton__email" />
+          <Skeleton className="admin-user-detail-skeleton__roles" />
+        </div>
+      </section>
+      <div className="admin-user-detail-grid" aria-hidden="true">
+        <section className="admin-card">
+          <header className="admin-card__head">
+            <div>
+              <span className="admin-card__eyebrow">Access</span>
+              <h3 className="admin-card__title">Assigned roles</h3>
+            </div>
+          </header>
+          <div className="admin-role-panel__list admin-user-detail-skeleton__roles-list">
+            {Array.from({ length: 3 }, (_, index) => (
+              <div className="admin-role-item" key={index}>
+                <Skeleton className="admin-user-detail-skeleton__role-icon" />
+                <div className="admin-role-item__body">
+                  <Skeleton className="admin-user-detail-skeleton__role-name" />
+                  <Skeleton className="admin-user-detail-skeleton__role-hint" />
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+      </div>
+    </div>
+  );
+}
 
 function RoleAssignmentModal({ user, roles, vendorRoles = [], onSave, onCancel, saving }) {
   const [selected, setSelected] = useState(roles);
@@ -65,7 +106,7 @@ export default function AdminUserDetail() {
     } catch (err) { setError(err.message || 'Could not update roles.'); } finally { setSaving(false); }
   };
 
-  if (loading) return <div className="admin-user-detail-wrapper"><Breadcrumb homeLabel="Dashboard" homeTo="/admin" items={[{ label: 'Users', to: '/admin/users' }, { label: 'Loading...' }]} /><section className="admin-user-hero"><div className="admin-user-hero__avatar"><span className="skeleton" style={{ width: 56, height: 56, borderRadius: 'var(--radius-full)' }} /></div><div className="admin-user-hero__info"><div className="admin-user-hero__head"><span className="skeleton skeleton--kpi-value" style={{ width: 100 }} /></div><div className="skeleton skeleton--title" style={{ width: '35%', marginTop: 8 }} /><div className="skeleton skeleton--text" style={{ width: '45%', marginTop: 8 }} /></div></section><SkeletonTable rows={4} columns={3} /></div>;
+  if (loading) return <UserDetailSkeleton />;
   if (!user || error) return <div className="admin-empty"><img src={emptyStateAvatar} alt="" className="admin-empty__avatar" /><h3>User not found</h3><p>{error || 'The user profile may have been archived.'}</p><Link to="/admin/users" className="admin-action--ghost"><IconChevronLeft size={13} /> Back to users</Link></div>;
 
   return <div className="admin-user-detail-wrapper"><Breadcrumb homeLabel="Dashboard" homeTo="/admin" items={[{ label: 'Users', to: '/admin/users' }, { label: user.full_name || user.email }]} /><section className="admin-user-hero"><div className="admin-user-hero__avatar"><Avatar name={user.full_name || user.email} /></div><div className="admin-user-hero__info"><div className="admin-user-hero__head"><span className="admin-user-hero__slug"><IconIdBadge size={13} stroke={1.8} />{user.employee_number || 'No employee number'}</span><span className="admin-status admin-status--success">Profile loaded</span></div><h2 className="admin-user-hero__name">{user.full_name || 'Unnamed user'}</h2><span className="admin-user-hero__email"><IconMail size={13} stroke={1.8} />{user.email}</span><div className="admin-user-hero__roles">{roles.length ? roles.map((role) => <RoleBadge key={role} role={role} vendorRoles={vendorRoles} />) : <span className="admin-tag">No roles</span>}</div></div><div className="admin-order-hero__actions"><button type="button" className="admin-action--ghost" onClick={() => setAssigning(true)}><IconShield size={14} /> Manage roles</button></div></section><div className="admin-user-detail-grid"><section className="admin-card"><header className="admin-card__head"><div><span className="admin-card__eyebrow">Access</span><h3 className="admin-card__title">Assigned roles</h3></div></header><div className="admin-user-detail-sections">{roles.length ? <div className="admin-role-panel"><div className="admin-role-panel__meta"><span className="admin-role-panel__count">{roles.length} role{roles.length === 1 ? '' : 's'} assigned</span><span className="admin-role-panel__hint">Platform roles and active vendor memberships control what this user can access.</span></div><div className="admin-role-panel__list">{roles.map((role) => <RoleItem key={role} role={role} vendorRoles={vendorRoles} />)}</div></div> : <p className="admin-vendor-empty-copy">No roles assigned.</p>}</div></section></div><RoleAssignmentModal user={assigning ? user : null} roles={platformRoles} vendorRoles={vendorRoles} onSave={saveRoles} onCancel={() => setAssigning(false)} saving={saving} /></div>;

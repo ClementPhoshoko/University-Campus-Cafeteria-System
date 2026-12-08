@@ -2271,6 +2271,30 @@
   margin-left: 6px;
 }
 
+.admin-vendors__kpi-value .admin-vendors__kpi-skeleton-value {
+  display: inline-block;
+  width: 64px;
+  height: 21px;
+  margin: 0;
+  vertical-align: middle;
+}
+
+.admin-vendors__tab-count .admin-vendors__tab-skeleton-count,
+.admin-vendors__tab-badge .admin-vendors__tab-skeleton-count {
+  display: inline-block;
+  width: 16px;
+  height: 12px;
+  border-radius: var(--radius-full);
+}
+
+.admin-vendors__chip-count .admin-vendors__filter-skeleton-count {
+  display: inline-block;
+  width: 13px;
+  height: 10px;
+  border-radius: var(--radius-full);
+  vertical-align: middle;
+}
+
 /* ── Cafeteria KPIs ── */
 
 .admin-cafeterias__kpis {
@@ -2456,6 +2480,112 @@
 
 .admin-vendors__table tbody tr:last-child td {
   border-bottom: none;
+}
+
+.admin-vendors__list-skeleton {
+  min-width: 0;
+}
+
+.admin-vendors__table--skeleton tbody td {
+  height: 68px;
+}
+
+.admin-vendors__table--skeleton tbody tr:hover {
+  background: transparent;
+}
+
+.admin-vendors__skeleton-checkbox {
+  width: 18px;
+  height: 18px;
+  border-radius: 4px;
+}
+
+.admin-vendors__skeleton-logo {
+  width: 44px;
+  height: 44px;
+  flex: 0 0 44px;
+  border-radius: var(--radius-sm);
+}
+
+.admin-vendors__skeleton-name {
+  width: 126px;
+  max-width: 90%;
+  height: 12px;
+}
+
+.admin-vendors__skeleton-description {
+  width: 180px;
+  max-width: 90%;
+  height: 9px;
+}
+
+.admin-vendors__skeleton-status {
+  width: 70px;
+  height: 22px;
+  border-radius: var(--radius-full);
+}
+
+.admin-vendors__skeleton-categories {
+  width: 102px;
+  max-width: 90%;
+  height: 22px;
+  border-radius: var(--radius-full);
+}
+
+.admin-vendors__skeleton-location {
+  display: grid;
+  gap: 6px;
+}
+
+.admin-vendors__skeleton-location-name {
+  width: 120px;
+  max-width: 90%;
+  height: 11px;
+}
+
+.admin-vendors__skeleton-location-meta {
+  width: 150px;
+  max-width: 90%;
+  height: 9px;
+}
+
+.admin-vendors__skeleton-revenue,
+.admin-vendors__skeleton-rating,
+.admin-vendors__skeleton-submitted {
+  width: 58px;
+  height: 12px;
+}
+
+.admin-vendors__skeleton-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+
+.admin-vendors__skeleton-action {
+  width: 48px;
+  height: 12px;
+}
+
+.admin-vendors__skeleton-approve,
+.admin-vendors__skeleton-reject {
+  width: 70px;
+  height: 32px;
+  border-radius: var(--radius-sm);
+}
+
+.admin-vendors__skeleton-reject {
+  width: 62px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .admin-vendors__list-skeleton .skeleton,
+  .admin-vendors__kpi-value .admin-vendors__kpi-skeleton-value,
+  .admin-vendors__tab-count .admin-vendors__tab-skeleton-count,
+  .admin-vendors__tab-badge .admin-vendors__tab-skeleton-count,
+  .admin-vendors__chip-count .admin-vendors__filter-skeleton-count {
+    animation: none;
+  }
 }
 
 .admin-vendors__location-summary {
@@ -4353,6 +4483,85 @@
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.admin-orders__kpi-skeleton-icon {
+  width: 48px;
+  height: 48px;
+  flex: 0 0 48px;
+  border-radius: var(--radius-sm);
+}
+
+.admin-orders__kpi-skeleton-value {
+  width: 72px;
+  max-width: 100%;
+  height: 21px;
+  margin-top: 2px;
+}
+
+.admin-orders-skeleton {
+  min-width: 0;
+}
+
+.admin-orders-skeleton .admin-card {
+  width: 100%;
+  overflow: hidden;
+}
+
+.admin-orders-table--skeleton td {
+  height: 68px;
+}
+
+.admin-orders-skeleton__stack {
+  display: grid;
+  gap: 7px;
+}
+
+.admin-orders-skeleton__order {
+  width: 86px;
+  max-width: 90%;
+  height: 12px;
+}
+
+.admin-orders-skeleton__customer {
+  width: 118px;
+  max-width: 90%;
+  height: 12px;
+}
+
+.admin-orders-skeleton__employee {
+  width: 72px;
+  height: 9px;
+}
+
+.admin-orders-skeleton__vendor {
+  width: 138px;
+  max-width: 90%;
+  height: 12px;
+}
+
+.admin-orders-skeleton__items {
+  width: 112px;
+  max-width: 90%;
+  height: 12px;
+}
+
+.admin-orders-skeleton__time {
+  width: 94px;
+  max-width: 80%;
+  height: 9px;
+}
+
+.admin-orders-skeleton__status {
+  width: 86px;
+  height: 22px;
+  border-radius: var(--radius-full);
+}
+
+.admin-orders-skeleton__action {
+  width: 46px;
+  height: 12px;
+  margin-left: auto;
 }
 
 .admin-orders__vendor-select-count {
@@ -7612,6 +7821,21 @@ select.admin-input {
   min-width: 1040px;
 }
 
+.admin-vendor-performance__table--skeleton td {
+  height: 68px;
+}
+
+.admin-vendor-performance__skeleton-cell {
+  width: 54px;
+  max-width: 90%;
+  height: 12px;
+}
+
+.admin-vendor-performance__skeleton-cell.is-name {
+  width: 112px;
+  height: 13px;
+}
+
 .admin-vendor-performance__table-wrap .admin-table td small {
   display: block;
   margin-top: 3px;
@@ -8012,6 +8236,55 @@ select.admin-input {
 
 .admin-audit-row:last-child {
   border-bottom: none;
+}
+
+.admin-audit-row--skeleton {
+  min-height: 132px;
+}
+
+.admin-audit-skeleton__icon {
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius-full);
+  border: 2px solid var(--color-bg-default);
+  box-shadow: 0 0 0 1px var(--color-border-subtle);
+  z-index: 1;
+}
+
+.admin-audit-skeleton__actor {
+  width: 150px;
+  max-width: 45%;
+  height: 14px;
+}
+
+.admin-audit-skeleton__action {
+  width: 68px;
+  height: 22px;
+  border-radius: var(--radius-full);
+}
+
+.admin-audit-skeleton__detail {
+  display: grid;
+  gap: 6px;
+}
+
+.admin-audit-skeleton__resource {
+  width: 58%;
+  max-width: 360px;
+  height: 12px;
+}
+
+.admin-audit-skeleton__meta {
+  width: 38%;
+  max-width: 240px;
+  height: 9px;
+}
+
+.admin-audit-skeleton__delta {
+  width: 100%;
+  height: 44px;
+  margin-top: 4px;
+  border: 1px solid var(--color-border-subtle);
 }
 
 .admin-audit-row__rail {
@@ -10316,7 +10589,152 @@ select.admin-input {
   color: var(--color-text-secondary);
 }
 
+.admin-user-detail-skeleton__avatar {
+  width: 72px;
+  height: 72px;
+  border-radius: var(--radius-full);
+}
+
+.admin-user-detail-skeleton__slug {
+  width: 116px;
+  height: 20px;
+  margin-bottom: var(--space-2);
+  border-radius: var(--radius-full);
+}
+
+.admin-user-detail-skeleton__name {
+  width: 220px;
+  max-width: 70%;
+  height: 22px;
+  margin-bottom: var(--space-2);
+}
+
+.admin-user-detail-skeleton__email {
+  width: 260px;
+  max-width: 80%;
+  height: 11px;
+  margin-bottom: var(--space-3);
+}
+
+.admin-user-detail-skeleton__roles {
+  width: 180px;
+  height: 24px;
+  border-radius: var(--radius-full);
+}
+
+.admin-user-detail-skeleton__roles-list {
+  padding: 0;
+}
+
+.admin-user-detail-skeleton__role-icon {
+  width: 36px;
+  height: 36px;
+  flex: 0 0 36px;
+  border-radius: var(--radius-md);
+}
+
+.admin-user-detail-skeleton__role-name {
+  width: 150px;
+  max-width: 60%;
+  height: 12px;
+}
+
+.admin-user-detail-skeleton__role-hint {
+  width: 280px;
+  max-width: 85%;
+  height: 9px;
+  margin-top: 7px;
+}
+
+.admin-users-kpi__skeleton-icon {
+  width: 48px;
+  height: 48px;
+  flex: 0 0 48px;
+  border-radius: var(--radius-sm);
+}
+
+.admin-users-kpi__skeleton-value {
+  width: 72px;
+  max-width: 100%;
+  height: 21px;
+  margin-top: 2px;
+}
+
 /* ── Users table ── */
+
+.admin-users-skeleton {
+  min-width: 0;
+}
+
+.admin-users-skeleton .admin-card {
+  width: 100%;
+  overflow: hidden;
+}
+
+.admin-users-table--skeleton td {
+  height: 68px;
+}
+
+.admin-users-skeleton__user {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.admin-users-skeleton__avatar {
+  width: 36px;
+  height: 36px;
+  flex: 0 0 36px;
+  border-radius: var(--radius-full);
+}
+
+.admin-users-skeleton__identity,
+.admin-users-skeleton__meta {
+  display: grid;
+  gap: 7px;
+  min-width: 0;
+}
+
+.admin-users-skeleton__name {
+  width: 148px;
+  max-width: 18vw;
+  height: 12px;
+}
+
+.admin-users-skeleton__email {
+  width: 190px;
+  max-width: 22vw;
+  height: 9px;
+}
+
+.admin-users-skeleton__department {
+  width: 92px;
+  max-width: 100%;
+  height: 11px;
+}
+
+.admin-users-skeleton__date {
+  width: 64px;
+  height: 9px;
+}
+
+.admin-users-skeleton__roles {
+  width: 92px;
+  max-width: 90%;
+  height: 12px;
+}
+
+.admin-users-skeleton__status {
+  width: 58px;
+  height: 22px;
+  border-radius: var(--radius-full);
+}
+
+.admin-users-skeleton__action {
+  width: 48px;
+  height: 12px;
+  margin-left: auto;
+}
 
 .admin-users-table th:first-child,
 .admin-users-table td:first-child {

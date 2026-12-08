@@ -1,0 +1,16 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+
+test('Audit Logs uses the shared Skeleton placeholder pattern instead of a generic table', async () => {
+  const source = await readFile(
+    new URL('./AdminAuditLogPage.jsx', import.meta.url),
+    'utf8',
+  );
+
+  assert.match(source, /import Skeleton from '\.\.\/\.\.\/components\/ui\/Skeleton\.jsx'/);
+  assert.match(source, /function AuditLogSkeleton/);
+  assert.match(source, /Array\.from\(\{ length: 3 \}/);
+  assert.match(source, /role="status" aria-busy="true"/);
+  assert.doesNotMatch(source, /loading \? <div className="admin-vendor-detail"><SkeletonTable/);
+});

@@ -181,6 +181,64 @@
 .admin-catalogue-metadata__empty p { max-width: 52ch; margin: 0; color: var(--color-text-secondary); line-height: 1.5; }
 .admin-catalogue-metadata__empty h2 { margin: 0; color: var(--color-text-primary); font-size: 1rem; }
 .admin-catalogue-metadata__loading { color: var(--color-text-secondary); font-size: .86rem; }
+.admin-catalogue-metadata__loading,
+.admin-catalogue-metadata__empty {
+  position: relative;
+}
+.admin-catalogue-metadata__skeleton {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  padding: 0;
+  text-align: left;
+}
+.admin-catalogue-metadata__skeleton .admin-catalogue-metadata__row {
+  min-height: 69px;
+}
+.admin-catalogue-metadata__skeleton .admin-catalogue-metadata__copy {
+  width: min(520px, calc(100% - 190px));
+}
+.admin-catalogue-metadata__types button .admin-catalogue-metadata__skeleton-tab-count {
+  display: inline-block;
+  width: 12px;
+  min-width: 12px;
+  height: 12px;
+  padding: 0;
+  border-radius: 999px;
+  background: var(--color-border-subtle);
+}
+.admin-catalogue-metadata__skeleton-list { display: grid; }
+.admin-catalogue-metadata__skeleton-name {
+  width: 132px;
+  max-width: 34vw;
+  height: 13px;
+}
+.admin-catalogue-metadata__skeleton-status {
+  width: 54px;
+  height: 20px;
+  border-radius: 999px;
+}
+.admin-catalogue-metadata__skeleton-description {
+  width: 58%;
+  max-width: 420px;
+  height: 10px;
+}
+.admin-catalogue-metadata__skeleton-action {
+  width: 82px;
+  height: 34px;
+  border-radius: var(--radius-sm);
+}
+.admin-catalogue-metadata__skeleton-tab-count {
+  width: 12px;
+  height: 12px;
+  border-radius: 999px;
+}
+.admin-catalogue-metadata__skeleton-summary-count {
+  width: 24px;
+  height: 13px;
+  margin-right: 4px;
+  vertical-align: -2px;
+}
 .admin-catalogue-metadata__modal { width: min(520px, calc(100vw - 28px)); }
 .admin-catalogue-metadata__modal .admin-modal__foot { margin-top: var(--space-2); }
 
@@ -194,4 +252,6 @@
   .admin-catalogue-metadata__row { align-items: flex-start; flex-direction: column; }
   .admin-catalogue-metadata__actions { width: 100%; flex-wrap: wrap; }
   .admin-catalogue-metadata__actions .admin-action { flex: 1 1 auto; justify-content: center; }
+  .admin-catalogue-metadata__skeleton .admin-catalogue-metadata__copy { width: 100%; }
+  .admin-catalogue-metadata__skeleton .admin-catalogue-metadata__actions { width: 100%; }
 }

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { IconActivity, IconAlertTriangle, IconCheck, IconChevronDown, IconCircleCheck, IconClock, IconDownload, IconFileText, IconFilter, IconLoader2, IconRefresh, IconSearch, IconWorld } from '@tabler/icons-react';
 import Pagination from '../../components/ui/Pagination.jsx';
-import SkeletonTable from '../../components/ui/SkeletonTable.jsx';
+import Skeleton from '../../components/ui/Skeleton.jsx';
 import { exportAuditLogs, listAuditLogs } from '../../services/adminApi.js';
 import { useAuth } from '../../hooks/useAuth.js';
 import { downloadCsvFile } from '../../utils/downloadCsv.js';
@@ -45,11 +45,51 @@ const CATEGORY_TONE = { data: 'info', access: 'warning', config: 'default', life
 function StatTile({ label, value, icon: Icon, loading }) {
   return (
     <div className="admin-kpi">
-      <span className="admin-kpi__icon-wrap"><Icon size={24} stroke={1.8} /></span>
+      {loading
+        ? <Skeleton className="admin-kpi__skeleton-icon" />
+        : <span className="admin-kpi__icon-wrap"><Icon size={24} stroke={1.8} /></span>}
       <div className="admin-kpi__body">
         <span className="admin-kpi__label">{label}</span>
-        <span className="admin-kpi__value">{loading ? <span className="skeleton skeleton--kpi-value" /> : value}</span>
+        <span className="admin-kpi__value">{loading ? <Skeleton className="admin-kpi__skeleton-value" /> : value}</span>
       </div>
+    </div>
+  );
+}
+
+function AuditLogSkeleton() {
+  return (
+    <div className="admin-audit-skeleton" role="status" aria-busy="true" aria-label="Loading audit log events">
+      <span className="sr-only">Loading audit log events</span>
+      <section className="admin-card admin-card--full" aria-hidden="true">
+        <header className="admin-card__head">
+          <div>
+            <span className="admin-card__eyebrow">Activity stream</span>
+            <h3 className="admin-card__title">Audit trail</h3>
+          </div>
+          <span className="admin-card__chip"><IconCircleCheck size={13} /> Database records</span>
+        </header>
+        <ul className="admin-audit-list">
+          {Array.from({ length: 3 }, (_, index) => (
+            <li className="admin-audit-row admin-audit-row--skeleton" key={index}>
+              <div className="admin-audit-row__rail">
+                <Skeleton className="admin-audit-skeleton__icon" />
+                {index < 2 && <span className="admin-audit-row__line" />}
+              </div>
+              <div className="admin-audit-row__body">
+                <header className="admin-audit-row__head">
+                  <Skeleton className="admin-audit-skeleton__actor" />
+                  <Skeleton className="admin-audit-skeleton__action" />
+                </header>
+                <div className="admin-audit-skeleton__detail">
+                  <Skeleton className="admin-audit-skeleton__resource" />
+                  <Skeleton className="admin-audit-skeleton__meta" />
+                </div>
+                <Skeleton className="admin-audit-skeleton__delta" />
+              </div>
+            </li>
+          ))}
+        </ul>
+      </section>
     </div>
   );
 }
@@ -333,7 +373,7 @@ export default function AdminAuditLogPage() {
         </div>
       )}
 
-      {loading ? <div className="admin-vendor-detail"><SkeletonTable rows={8} columns={5} /></div> : error ? <div className="admin-empty"><img src={emptyStateAvatar} alt="" className="admin-empty__avatar" /><h3>Could not load audit logs</h3><p>{error}</p><button type="button" className="admin-action--ghost" onClick={() => setPage(1)}>Try again</button></div> : logs.length ? <><section className="admin-card admin-card--full"><header className="admin-card__head"><div><span className="admin-card__eyebrow">Activity stream</span><h3 className="admin-card__title">Audit trail</h3></div><span className="admin-card__chip"><IconCircleCheck size={13} /> Database records</span></header><ul className="admin-audit-list">{logs.map((entry, index) => <AuditEntry key={entry.id} entry={entry} isLast={index === logs.length - 1} />)}</ul></section><Pagination currentPage={page} totalPages={pagination.totalPages || 1} totalItems={pagination.total || logs.length} itemsPerPage={pagination.limit || 25} label="events" onPageChange={setPage} /></> : <div className="admin-empty"><img src={emptyStateAvatar} alt="" className="admin-empty__avatar" /><h3>No audit entries found</h3><p>There are no events matching the selected filters.</p><button type="button" className="admin-action--ghost" onClick={() => { setQuery(''); setResource(''); setAction(''); setCategory(''); setDateFrom(''); setDateTo(''); }}>Clear filters</button></div>}
+      {loading ? <AuditLogSkeleton /> : error ? <div className="admin-empty"><img src={emptyStateAvatar} alt="" className="admin-empty__avatar" /><h3>Could not load audit logs</h3><p>{error}</p><button type="button" className="admin-action--ghost" onClick={() => setPage(1)}>Try again</button></div> : logs.length ? <><section className="admin-card admin-card--full"><header className="admin-card__head"><div><span className="admin-card__eyebrow">Activity stream</span><h3 className="admin-card__title">Audit trail</h3></div><span className="admin-card__chip"><IconCircleCheck size={13} /> Database records</span></header><ul className="admin-audit-list">{logs.map((entry, index) => <AuditEntry key={entry.id} entry={entry} isLast={index === logs.length - 1} />)}</ul></section><Pagination currentPage={page} totalPages={pagination.totalPages || 1} totalItems={pagination.total || logs.length} itemsPerPage={pagination.limit || 25} label="events" onPageChange={setPage} /></> : <div className="admin-empty"><img src={emptyStateAvatar} alt="" className="admin-empty__avatar" /><h3>No audit entries found</h3><p>There are no events matching the selected filters.</p><button type="button" className="admin-action--ghost" onClick={() => { setQuery(''); setResource(''); setAction(''); setCategory(''); setDateFrom(''); setDateTo(''); }}>Clear filters</button></div>}
     </div>
   );
 }

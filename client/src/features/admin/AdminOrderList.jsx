@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import {
   IconSearch,
   IconReceipt,
@@ -16,10 +16,9 @@ import {
   IconAlertCircle,
 } from '@tabler/icons-react';
 import Pagination from '../../components/ui/Pagination.jsx';
-import SkeletonTable from '../../components/ui/SkeletonTable.jsx';
+import Skeleton from '../../components/ui/Skeleton.jsx';
 import { listOrders } from '../../services/adminApi.js';
 import { useAuth } from '../../hooks/useAuth.js';
-import { useRoles } from '../../hooks/useRoles.js';
 import { useDebounce } from '../../hooks/useDebounce.js';
 import { formatCurrency } from './adminMockData.js';
 import emptyStateAvatar from '../../assets/avatars/Disappointed_Student_with_Error_Icon.webp';
@@ -125,13 +124,68 @@ function OrderRow({ order }) {
 function StatBlock({ label, value, sub, icon: Icon, loading }) {
   return (
     <div className="admin-orders__kpi">
-      <div className="admin-orders__kpi-icon">
-        <Icon size={24} stroke={1.6} />
-      </div>
+      {loading
+        ? <Skeleton className="admin-orders__kpi-skeleton-icon" />
+        : (
+          <div className="admin-orders__kpi-icon">
+            <Icon size={24} stroke={1.6} />
+          </div>
+        )}
       <div className="admin-orders__kpi-body">
         <span className="admin-orders__kpi-label">{label}</span>
-        <span className="admin-orders__kpi-value">{loading ? <span className="skeleton skeleton--kpi-value" /> : value}</span>
+        <span className="admin-orders__kpi-value">
+          {loading ? <Skeleton className="admin-orders__kpi-skeleton-value" /> : value}
+        </span>
         {sub && <span className="admin-orders__kpi-sub">{sub}</span>}
+      </div>
+    </div>
+  );
+}
+
+function OrdersListSkeleton() {
+  return (
+    <div
+      className="admin-orders-skeleton"
+      role="status"
+      aria-busy="true"
+      aria-label="Loading orders"
+    >
+      <span className="sr-only">Loading orders</span>
+      <div className="admin-card admin-card--full" aria-hidden="true">
+        <table className="admin-table admin-orders-table--skeleton">
+          <thead>
+            <tr>
+              <th>Order</th>
+              <th>Customer</th>
+              <th>Vendor</th>
+              <th>Items &amp; time</th>
+              <th>Status</th>
+              <th><span className="sr-only">Actions</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            {Array.from({ length: 3 }, (_, index) => (
+              <tr className="admin-order-row" key={index}>
+                <td><Skeleton className="admin-orders-skeleton__order" /></td>
+                <td>
+                  <div className="admin-orders-skeleton__stack">
+                    <Skeleton className="admin-orders-skeleton__customer" />
+                    <Skeleton className="admin-orders-skeleton__employee" />
+                  </div>
+                </td>
+                <td><Skeleton className="admin-orders-skeleton__vendor" /></td>
+                <td>
+                  <div className="admin-orders-skeleton__stack">
+                    <Skeleton className="admin-orders-skeleton__items" />
+                    <Skeleton className="admin-orders-skeleton__time" />
+                  </div>
+                </td>
+                <td><Skeleton className="admin-orders-skeleton__status" /></td>
+                <td className="admin-order-cta"><Skeleton className="admin-orders-skeleton__action" /></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
       </div>
     </div>
   );
@@ -159,7 +213,6 @@ function useStatusFilters(orders) {
 
 export default function AdminOrderList() {
   const { session, initialized } = useAuth();
-  const { roles, loading: rolesLoading } = useRoles();
   const [searchParams, setSearchParams] = useSearchParams();
   const [token, setToken] = useState('');
 
@@ -178,6 +231,8 @@ export default function AdminOrderList() {
   const [page, setPageState] = useState(() => parseInt(searchParams.get('page')) || 1);
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [retry, setRetry] = useState(0);
 
   useEffect(() => {
     const urlPage = parseInt(searchParams.get('page')) || 1;
@@ -198,26 +253,30 @@ export default function AdminOrderList() {
 
     const fetchOrders = async () => {
       setLoading(true);
+      setError('');
       try {
         const params = {
-          search: query || undefined,
+          search: debouncedQuery || undefined,
           status: statusFilter !== 'all' ? statusFilter : undefined,
           vendor_id: vendorFilter !== 'all' ? vendorFilter : undefined,
         };
 
         const response = await listOrders(token, params);
-        setOrders(response.orders || []);
+        if (!cancelled) setOrders(response.orders || []);
       } catch (err) {
-        console.error('Failed to fetch orders:', err);
+        if (!cancelled) {
+          setError(err.message || 'Could not load orders.');
+        }
       } finally {
-        setLoading(false);
+        if (!cancelled) setLoading(false);
       }
     };
 
     if (initialized && token) {
       fetchOrders();
     }
-  }, [initialized, token, debouncedQuery, statusFilter, roles]);
+    return () => { cancelled = true; };
+  }, [initialized, token, debouncedQuery, statusFilter, vendorFilter, retry]);
 
   useEffect(() => {
     const handleClickOutside = (e) => {
@@ -234,7 +293,7 @@ export default function AdminOrderList() {
 
   useEffect(() => {
     setPage(1);
-  }, [debouncedQuery, statusFilter]);
+  }, [debouncedQuery, statusFilter, vendorFilter]);
 
   // Derive vendor list from orders for the filter dropdown
   const uniqueVendors = useMemo(() => {
@@ -355,7 +414,16 @@ export default function AdminOrderList() {
         </div>
       </div>
 
-      {loading ? <div className="admin-vendor-detail"><SkeletonTable rows={5} columns={5} /></div> : paginatedOrders.length > 0 ? (
+      {loading ? <OrdersListSkeleton /> : error ? (
+        <div className="admin-empty" role="alert">
+          <img src={emptyStateAvatar} alt="" className="admin-empty__avatar" />
+          <h3>Could not load orders</h3>
+          <p>{error}</p>
+          <button type="button" className="admin-action--ghost" onClick={() => setRetry((value) => value + 1)}>
+            Try again
+          </button>
+        </div>
+      ) : paginatedOrders.length > 0 ? (
         <>
           <div className="admin-card admin-card--full">
             <table className="admin-table">
